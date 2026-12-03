@@ -1,0 +1,63 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Agent</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+  <div class="container">
+
+    <header>
+      <div class="logo">P</div>
+      <div>
+        <h1>Privacy Agent</h1>
+        <p>Privacy-aware AI browsing</p>
+      </div>
+    </header>
+
+    <section class="scan-section">
+      <h2>Webpage Protection</h2>
+      <p>Scan the current webpage for personal information.</p>
+      <button id="scanButton">Scan This Page</button>
+      <p id="status">Ready to scan</p>
+    </section>
+
+    <section class="results-section">
+      <h2>Scan Results</h2>
+
+      <div class="result-card">
+        <span>PII Detections</span>
+        <strong id="detectionCount">0</strong>
+      </div>
+
+      <div class="result-card">
+        <span>Verification</span>
+        <strong id="verificationStatus">Not scanned</strong>
+      </div>
+    </section>
+
+    <section>
+      <h2>Detected Categories</h2>
+      <ul id="detectionList">
+        <li>No scan performed yet</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Sanitized Content</h2>
+      <pre id="sanitizedContent">Your sanitized webpage content will appear here.</pre>
+    </section>
+
+    <footer>
+      <p>Privacy Agent · Local PII Protection</p>
+    </footer>
+
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{"text": "My name is Olivia Carter and I work as a software engineer.", "entities": [{"start": 11, "end": 17, "label": "first_name"}, {"start": 18, "end": 24, "label": "last_name"}, {"start": 41, "end": 58, "label": "occupation"}]}
+{"text": "Contact Daniel at daniel.morgan@example.org for details.", "entities": [{"start": 8, "end": 14, "label": "first_name"}, {"start": 18, "end": 43, "label": "email"}]}
+{"text": "Please call me on +1 415 555 0136 tomorrow.", "entities": [{"start": 18, "end": 33, "label": "phone_number"}]}
+{"text": "The delivery address is 742 Evergreen Terrace, Springfield.", "entities": [{"start": 24, "end": 45, "label": "street_address"}, {"start": 47, "end": 58, "label": "city"}]}
+{"text": "Maya was born on 12 March 1998.", "entities": [{"start": 0, "end": 4, "label": "first_name"}, {"start": 17, "end": 30, "label": "date_of_birth"}]}
+{"text": "The transaction used card 4532 1488 0343 6467.", "entities": [{"start": 26, "end": 45, "label": "credit_debit_card"}]}
+{"text": "Employee ID EMP-80421 belongs to Olivia.", "entities": [{"start": 12, "end": 21, "label": "employee_id"}, {"start": 33, "end": 39, "label": "first_name"}]}
+{"text": "The server address is 192.168.10.25.", "entities": [{"start": 22, "end": 35, "label": "ipv4"}]}
+{"text": "My username is skywalker_27 and my password is BlueRiver!92.", "entities": [{"start": 15, "end": 27, "label": "user_name"}, {"start": 47, "end": 59, "label": "password"}]}
+{"text": "The vehicle registration number is ABC-4821.", "entities": [{"start": 35, "end": 43, "label": "license_plate"}]}
+{"text": "Sophia works for Northstar Technologies as a data analyst.", "entities": [{"start": 0, "end": 6, "label": "first_name"}, {"start": 17, "end": 39, "label": "company_name"}, {"start": 45, "end": 57, "label": "occupation"}]}
+{"text": "The account number is 765432109876.", "entities": [{"start": 22, "end": 34, "label": "account_number"}]}
+{"text": "The bank routing number is 021000021.", "entities": [{"start": 27, "end": 36, "label": "bank_routing_number"}]}
+{"text": "The registered postcode is 560001.", "entities": [{"start": 27, "end": 33, "label": "postcode"}]}
+{"text": "The access token is sk_test_ABC123XYZ789.", "entities": [{"start": 20, "end": 40, "label": "api_key"}]}
+{"text": "Ava moved to Austin, Texas last summer.", "entities": [{"start": 0, "end": 3, "label": "first_name"}, {"start": 13, "end": 19, "label": "city"}, {"start": 21, "end": 26, "label": "state"}]}
+{"text": "The report was created on 18 September 2025.", "entities": [{"start": 26, "end": 43, "label": "date"}]}
+{"text": "Customer reference number is CUST-908172.", "entities": [{"start": 29, "end": 40, "label": "customer_id"}]}
+{"text": "Artificial intelligence helps computers process information.", "entities": []}
+{"text": "The weather is pleasant and the library closes at six.", "entities": []}

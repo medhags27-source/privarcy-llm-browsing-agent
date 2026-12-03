@@ -1,0 +1,29 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+
+# Build files
+dist/
+build/
+
+# ML model files
+*.pkl
+*.joblib
+models/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
