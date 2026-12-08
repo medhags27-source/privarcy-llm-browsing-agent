@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Demo Document Portal (Synthetic Data)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 540px; margin: 36px auto; padding: 20px; background: #f7f8fc; }
+    .card { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    label { display: block; margin-top: 12px; font-weight: bold; font-size: 13px; }
+    input, textarea { width: 100%; padding: 9px; margin-top: 4px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Synthetic Citizen Document Wallet</h1>
+    <p>Issued Document Type: Academic Verification Certificate (Synthetic)</p>
+    <form>
+      <label for="holder_first">Holder First Name</label>
+      <input id="holder_first" name="first_name" type="text" value="Rohan">
+
+      <label for="holder_last">Holder Last Name</label>
+      <input id="holder_last" name="last_name" type="text" value="Verma">
+
+      <label for="dob">Date of Birth</label>
+      <input id="dob" name="date_of_birth" type="text" value="2001-08-15">
+
+      <label for="doc_id">Document Identifier (Synthetic Aadhaar-Style)</label>
+      <input id="doc_id" name="document_id" type="text" value="1234 5678 9012">
+
+      <label for="doc_address">Registered Address</label>
+      <textarea id="doc_address" name="address" rows="2">42 Wallaby Way, 560001</textarea>
+    </form>
+  </div>
+</body>
+</html>

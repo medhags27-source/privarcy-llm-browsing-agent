@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,7 +20,7 @@
 
     <section class="scan-section">
       <h2>Webpage Protection</h2>
-      <p>Scan the current webpage for personal information.</p>
+      <p>Capture visible text and form fields with local secret protection before backend PII verification.</p>
       <button id="scanButton">Scan This Page</button>
       <p id="status">Ready to scan</p>
     </section>
@@ -30,30 +29,67 @@
       <h2>Scan Results</h2>
 
       <div class="result-card">
-        <span>PII Detections</span>
-        <strong id="detectionCount">0</strong>
+        <span>Capture Coverage</span>
+        <strong id="captureCoverage">Not scanned</strong>
       </div>
 
       <div class="result-card">
-        <span>Verification</span>
+        <span>Local Secret Protections</span>
+        <strong id="localProtectionCount">0</strong>
+      </div>
+
+      <div class="result-card">
+        <span>Backend PII Detections</span>
+        <strong id="backendDetectionCount">0</strong>
+      </div>
+
+      <div class="result-card">
+        <span>Sanitization Verification</span>
         <strong id="verificationStatus">Not scanned</strong>
       </div>
     </section>
 
     <section>
-      <h2>Detected Categories</h2>
-      <ul id="detectionList">
+      <h2>Captured Field Categories</h2>
+      <ul id="capturedFieldList" class="item-list">
         <li>No scan performed yet</li>
       </ul>
     </section>
 
     <section>
-      <h2>Sanitized Content</h2>
+      <h2>Local Secret Protections</h2>
+      <ul id="localProtectionList" class="item-list">
+        <li>No local secrets protected yet</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Backend PII Detections</h2>
+      <ul id="detectionList" class="item-list">
+        <li>No scan performed yet</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Verified Sanitized Content</h2>
       <pre id="sanitizedContent">Your sanitized webpage content will appear here.</pre>
     </section>
 
+    <section class="ask-section">
+      <h2>Ask Local LLM (qwen3:4b)</h2>
+      <p>Only verified sanitized content and a sanitized question are sent to Ollama.</p>
+      <textarea
+        id="questionInput"
+        rows="3"
+        placeholder="Ask a question about the sanitized webpage..."
+      ></textarea>
+      <button id="askButton" disabled>Ask Local LLM</button>
+      <p id="askStatus">Scan and verify the page first.</p>
+      <pre id="llmAnswer">LLM response will appear here.</pre>
+    </section>
+
     <footer>
-      <p>Privacy Agent · Local PII Protection</p>
+      <p>Privacy Agent · Local PII Protection · Ollama qwen3:4b</p>
     </footer>
 
   </div>

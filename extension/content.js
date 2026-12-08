@@ -1,14 +1,4 @@
-console.log("Privacy Agent content script loaded");
-
-const pageData = {
-  title: document.title,
-  content: document.body.innerText
-};
-
-console.log("Page title:", pageData.title);
-console.log("Page text length:", pageData.content.length);
-
-chrome.runtime.sendMessage({
-  type: "PAGE_DATA",
-  data: pageData
-});
+// Content extraction is performed on demand by popup.js via
+// chrome.scripting.executeScript with local secret redaction before any
+// transmission. This legacy script intentionally does not read or transmit
+// raw webpage content.

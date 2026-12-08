@@ -1,13 +1,28 @@
 ﻿
 from pathlib import Path
-
 import re
+
 import spacy
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from ml.pii_detector.regex_detector import detect_pii
+from ml.pii_detector.address_guard import apply_guard
+from ml.pii_detector.context_guard import apply_context_guard
 
+from backend.pii_policy import (
+    REDACT,
+    WARN,
+    IGNORE,
+    get_pii_action
+)
+
+from backend.llm_client import ask_ollama
+
+
+# --------------------------------------------------
+# PATHS AND MODEL INITIALIZATION
+# --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = BASE_DIR / "models" / "pii_ner" / "model-best"
@@ -20,21 +35,235 @@ nlp = spacy.load(MODEL_PATH)
 app = FastAPI(title="Privacy-Preserving Browsing Agent")
 
 
+# --------------------------------------------------
+# REQUEST MODELS
+# --------------------------------------------------
+
 class PageRequest(BaseModel):
     content: str = Field(max_length=1_000_000)
 
 
+class AskRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=1_000_000)
+    question: str = Field(min_length=1, max_length=10_000)
+
+
+# --------------------------------------------------
+# NAVIGATION FALSE-POSITIVE FILTER
+# --------------------------------------------------
+
+NAVIGATION_LABELS = {
+    "back",
+    "go back",
+    "previous",
+    "next",
+    "continue",
+    "home",
+    "menu",
+    "close",
+    "cancel",
+    "submit",
+    "← back",
+    "back →",
+    "← previous",
+    "next →",
+}
+
+REDACTED_PLACEHOLDER_PATTERN = re.compile(r"\[REDACTED:[A-Za-z0-9_]+\]")
+
+REGEX_LABEL_MAP = {
+    "EMAIL": "email",
+    "PHONE": "phone_number",
+    "CREDIT_CARD": "credit_debit_card",
+    "AADHAAR": "aadhaar",
+}
+
+_JAVA_PROGRAMMING_CUES = re.compile(
+    r"\b(?:python|javascript|typescript|selenium|playwright|cypress|"
+    r"ruby|kotlin|swift|golang|php|sql|html|css|spring|maven|gradle|"
+    r"jdk|jvm|jre|programming|coding|developer|software|course|courses|"
+    r"tutorial|framework|automation|testing|qa|api|backend|frontend|"
+    r"language|script|code|ide|oop|oops|collections)\b"
+    r"|(?<![A-Za-z0-9])(?:c\+\+|c#)(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+_JAVA_LOCATION_OR_PERSON_CUES = re.compile(
+    r"\b(?:city|town|village|island|province|state|country|indonesia|"
+    r"jakarta|address|street|road|shipping|billing|delivery|postal|"
+    r"zip|pincode|live\s+in|located\s+in|from\s+java|to\s+java|"
+    r"first\s*name|last\s*name|full\s*name)\b",
+    re.IGNORECASE,
+)
+
+_DATA_UNIT_CUES = re.compile(
+    r"(?:\d[\d,.]*\s*$|size|file|storage|memory|ram|disk|download|upload|"
+    r"kilobytes?|megabytes?|gigabytes?|terabytes?)",
+    re.IGNORECASE,
+)
+
+_PAYMENT_BRAND_CUES = re.compile(
+    r"\b(?:payment|pay\s+with|card|credit|debit|checkout|billing|"
+    r"accepted|method|cvv|expiry)\b",
+    re.IGNORECASE,
+)
+
+
+def is_navigation_false_positive(text, detection):
+    """
+    Filter obvious navigation text only when it is
+    incorrectly classified as company_name by spaCy.
+
+    Regex detections and other PII labels are untouched.
+    """
+
+    if detection["source"] != "spacy":
+        return False
+
+    if detection["type"].strip().lower() != "company_name":
+        return False
+
+    detected_text = text[
+        detection["start"]:detection["end"]
+    ]
+
+    normalized_text = re.sub(
+        r"^[\W_]+|[\W_]+$",
+        "",
+        detected_text.lower(),
+        flags=re.UNICODE
+    ).strip()
+
+    return (
+        detected_text.strip().lower() in NAVIGATION_LABELS
+        or normalized_text in NAVIGATION_LABELS
+    )
+
+
+def is_programming_java_false_positive(text, detection):
+    """
+    Filter spaCy false positives on 'Java' only when surrounding text
+    clearly indicates a programming context and not a location/person field.
+    """
+
+    if detection["source"] != "spacy":
+        return False
+
+    label = detection["type"].strip().lower()
+    if label not in {
+        "city",
+        "state",
+        "country",
+        "first_name",
+        "last_name",
+        "company_name",
+    }:
+        return False
+
+    detected_text = text[detection["start"]:detection["end"]].strip().lower()
+    if detected_text != "java":
+        return False
+
+    line_start = text.rfind("\n", 0, detection["start"])
+    line_start = 0 if line_start == -1 else line_start + 1
+    line_end = text.find("\n", detection["end"])
+    line_end = len(text) if line_end == -1 else line_end
+    line_text = text[line_start:line_end]
+
+    # Preserve protection whenever location, address, or person-name cues appear.
+    if _JAVA_LOCATION_OR_PERSON_CUES.search(line_text):
+        return False
+
+    window_start = max(0, detection["start"] - 150)
+    window_end = min(len(text), detection["end"] + 150)
+    context = text[window_start:window_end]
+
+    if _JAVA_LOCATION_OR_PERSON_CUES.search(context):
+        return False
+
+    return bool(_JAVA_PROGRAMMING_CUES.search(context))
+
+
+def is_degenerate_spacy_false_positive(text, detection):
+    """
+    Filter narrow, verifiable spaCy false positives such as punctuation-only
+    API keys, multi-word prose tagged as http_cookie, data-size units tagged
+    as state, or payment network names tagged as locations in payment context.
+    """
+
+    if detection["source"] != "spacy":
+        return False
+
+    start = detection["start"]
+    end = detection["end"]
+    label = detection["type"].strip().lower()
+    span_text = text[start:end].strip()
+
+    if label in {"api_key", "http_cookie"}:
+        if len(span_text) < 4 or not re.search(r"[A-Za-z0-9]", span_text):
+            return True
+        if len(span_text.split()) >= 3 and "=" not in span_text:
+            return True
+
+    # ISO 9362 SWIFT/BIC codes are strictly 8 or 11 alphanumeric characters.
+    if label == "swift_bic":
+        compact = re.sub(r"[^A-Za-z0-9]", "", span_text)
+        if len(compact) < 8:
+            return True
+
+    if label == "state" and span_text.lower() in {"kb", "mb", "gb", "tb"}:
+        prefix = text[max(0, start - 20):start]
+        window = text[max(0, start - 40):min(len(text), end + 40)]
+        if re.search(r"\d[\d,.]*\s*$", prefix) or _DATA_UNIT_CUES.search(window):
+            return True
+
+    if (
+        label in {"city", "state", "country"}
+        and span_text.lower()
+        in {"mastercard", "visa", "rupay", "amex", "american express", "paypal"}
+    ):
+        line_start = text.rfind("\n", 0, start)
+        line_start = 0 if line_start == -1 else line_start + 1
+        line_end = text.find("\n", end)
+        line_end = len(text) if line_end == -1 else line_end
+        line_text = text[line_start:line_end]
+
+        if re.search(
+            r"\b(?:city|state|country|address|live\s+in|shipping\s+to)\b",
+            line_text,
+            re.IGNORECASE,
+        ):
+            return False
+
+        window = text[max(0, start - 80):min(len(text), end + 80)]
+        if _PAYMENT_BRAND_CUES.search(window):
+            return True
+
+    return False
+
+
+# --------------------------------------------------
+# DETECTION MERGING
+# --------------------------------------------------
+
 def merge_overlapping_detections(detections):
     """
-    Merge genuinely overlapping detection spans.
+    Merge overlapping detections.
 
-    Regex labels take priority when a Regex and spaCy detection
-    overlap. The merged range still covers the complete union
-    of all overlapping spans.
+    Privacy priority:
+        WARN > REDACT > IGNORE
+
+    Regex is used as a tie-breaker.
     """
 
     if not detections:
         return []
+
+    action_priority = {
+        WARN: 3,
+        REDACT: 2,
+        IGNORE: 1
+    }
 
     sorted_detections = sorted(
         detections,
@@ -59,23 +288,17 @@ def merge_overlapping_detections(detections):
     merged_detections = []
 
     for group in groups:
-        regex_items = [
-            item for item in group
-            if item["source"] == "regex"
-        ]
-
-        # Prefer the longest Regex detection's label.
-        # If there is no Regex detection, use the longest span.
-        if regex_items:
-            selected = max(
-                regex_items,
-                key=lambda item: item["end"] - item["start"]
+        selected = max(
+            group,
+            key=lambda item: (
+                action_priority.get(
+                    get_pii_action(item["type"]),
+                    3
+                ),
+                item["end"] - item["start"],
+                item["source"] == "regex"
             )
-        else:
-            selected = max(
-                group,
-                key=lambda item: item["end"] - item["start"]
-            )
+        )
 
         sources = sorted({
             item["source"] for item in group
@@ -91,35 +314,146 @@ def merge_overlapping_detections(detections):
     return merged_detections
 
 
+# --------------------------------------------------
+# HYBRID PII DETECTION
+# --------------------------------------------------
+
 def detect_all_pii(text):
+    # Mask existing [REDACTED:...] placeholders with equal-length spaces so
+    # local secret placeholders and prior redactions retain exact offsets
+    # and cannot be re-flagged or corrupted by regex/spaCy.
+    scan_text = REDACTED_PLACEHOLDER_PATTERN.sub(
+        lambda match: " " * len(match.group()),
+        text,
+    )
+
     detections = []
 
-    for item in detect_pii(text):
+    # 1. REGEX DETECTION (normalized to canonical PII_POLICY labels)
+
+    for item in detect_pii(scan_text):
+        raw_type = item["type"].strip()
+        normalized_type = REGEX_LABEL_MAP.get(
+            raw_type.upper(),
+            raw_type.lower(),
+        )
         detections.append({
-            "type": item["type"],
+            "type": normalized_type,
             "start": item["start"],
             "end": item["end"],
             "source": "regex"
         })
 
-    doc = nlp(text)
+    # 2. SPACY NER DETECTION
+
+    doc = nlp(scan_text)
+
+    spacy_detections = []
 
     for entity in doc.ents:
-        detections.append({
+        spacy_detections.append({
             "type": entity.label_,
             "start": entity.start_char,
             "end": entity.end_char,
             "source": "spacy"
         })
 
+    # 3. REMOVE NARROW CONTEXTUAL FALSE POSITIVES (spaCy only)
+
+    spacy_detections = [
+        item
+        for item in spacy_detections
+        if not (
+            is_navigation_false_positive(scan_text, item)
+            or is_programming_java_false_positive(scan_text, item)
+            or is_degenerate_spacy_false_positive(scan_text, item)
+        )
+    ]
+
+    spacy_detections = apply_context_guard(scan_text, spacy_detections)
+
+    # 4. ADDRESS GUARD
+
+    kept_spacy, rejected_spacy = apply_guard(
+        scan_text,
+        spacy_detections
+    )
+
+    detections.extend(kept_spacy)
+
+    # 5. MERGE REGEX + FILTERED SPACY
+
     return merge_overlapping_detections(detections)
 
+
+# --------------------------------------------------
+# WARNING DETAILS
+# --------------------------------------------------
+
+def build_warning_details(text, warning_items):
+    """
+    Build review information for warning detections.
+    Detected text is returned only to the local extension.
+    """
+
+    warning_details = []
+
+    for item in warning_items:
+        start = item["start"]
+        end = item["end"]
+
+        if (
+            not isinstance(start, int)
+            or not isinstance(end, int)
+            or start < 0
+            or end <= start
+            or end > len(text)
+        ):
+            raise ValueError("Invalid warning detection span")
+
+        warning_details.append({
+            "type": item["type"],
+            "text": text[start:end],
+            "start": start,
+            "end": end,
+            "source": item["source"],
+            "action": get_pii_action(item["type"])
+        })
+
+    return warning_details
+
+
+# --------------------------------------------------
+# REDACTION
+# --------------------------------------------------
 
 def redact_pii(text, detections):
     redacted_text = text
 
+    redaction_items = [
+        item for item in detections
+        if get_pii_action(item["type"]) == REDACT
+    ]
+
+    # Validate all redaction spans.
+
+    for item in redaction_items:
+        start = item["start"]
+        end = item["end"]
+
+        if (
+            not isinstance(start, int)
+            or not isinstance(end, int)
+            or start < 0
+            or end <= start
+            or end > len(text)
+        ):
+            raise ValueError("Invalid PII detection span")
+
+    # Replace from right to left to preserve offsets.
+
     for item in sorted(
-        detections,
+        redaction_items,
         key=lambda item: item["start"],
         reverse=True
     ):
@@ -135,6 +469,10 @@ def redact_pii(text, detections):
     return redacted_text
 
 
+# --------------------------------------------------
+# SANITIZATION VERIFICATION
+# --------------------------------------------------
+
 def verify_sanitization(sanitized_text):
     verification_text = re.sub(
         r"\[REDACTED:[A-Za-z0-9_]+\]",
@@ -144,8 +482,89 @@ def verify_sanitization(sanitized_text):
 
     remaining_pii = detect_all_pii(verification_text)
 
-    return len(remaining_pii) == 0, remaining_pii
+    blocking_pii = [
+        item for item in remaining_pii
+        if get_pii_action(item["type"]) != IGNORE
+    ]
 
+    return len(blocking_pii) == 0, blocking_pii
+
+
+# --------------------------------------------------
+# COMMON PRIVACY PIPELINE
+# --------------------------------------------------
+
+def sanitize_and_verify(text):
+    """
+    Detect, apply policy, redact and verify.
+
+    No content is approved if a WARN label remains
+    or verification fails.
+    """
+
+    detections = detect_all_pii(text)
+
+    # WARN requires contextual review.
+
+    warning_items = [
+        item for item in detections
+        if get_pii_action(item["type"]) == WARN
+    ]
+
+    if warning_items:
+        warning_categories = sorted({
+            item["type"] for item in warning_items
+        })
+        redacted_categories = sorted({
+            item["type"]
+            for item in detections
+            if get_pii_action(item["type"]) == REDACT
+        })
+
+        warning_details = build_warning_details(
+            text,
+            warning_items
+        )
+
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    "Content blocked. "
+                    "Contextual review is required."
+                ),
+                "warning_categories": warning_categories,
+                "warning_detections": warning_details,
+                "redacted_categories": redacted_categories,
+            }
+        )
+
+    sanitized_text = redact_pii(text, detections)
+
+    verified, remaining_pii = verify_sanitization(
+        sanitized_text
+    )
+
+    if not verified:
+        remaining_categories = sorted({
+            f"{item['type']} ({item['source']})"
+            for item in remaining_pii
+        })
+
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Verification failed. Content blocked.",
+                "remaining_categories": remaining_categories
+            }
+        )
+
+    return sanitized_text, detections
+
+
+# --------------------------------------------------
+# HOME ROUTE
+# --------------------------------------------------
 
 @app.get("/")
 def home():
@@ -154,33 +573,16 @@ def home():
     }
 
 
+# --------------------------------------------------
+# CAPTURE ROUTE
+# --------------------------------------------------
+
 @app.post("/api/capture")
 def capture_page(request: PageRequest):
     try:
-        detections = detect_all_pii(request.content)
-
-        sanitized_content = redact_pii(
-            request.content,
-            detections
+        sanitized_content, detections = sanitize_and_verify(
+            request.content
         )
-
-        verified, remaining_pii = verify_sanitization(
-            sanitized_content
-        )
-
-        if not verified:
-            remaining_types = sorted({
-                f"{item['type']} ({item['source']})"
-                for item in remaining_pii
-            })
-
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "message": "Verification failed. Content blocked.",
-                    "remaining_categories": remaining_types
-                }
-            )
 
         return {
             "status": "success",
@@ -197,4 +599,51 @@ def capture_page(request: PageRequest):
         raise HTTPException(
             status_code=500,
             detail="PII processing failed. Content was blocked."
+        )
+
+
+# --------------------------------------------------
+# LLM ASK ROUTE
+# --------------------------------------------------
+
+@app.post("/api/ask")
+def ask_page(request: AskRequest):
+    try:
+        # Step 1: Sanitize webpage content.
+
+        sanitized_content, content_detections = (
+            sanitize_and_verify(request.content)
+        )
+
+        # Step 2: Sanitize the user's question too.
+
+        sanitized_question, question_detections = (
+            sanitize_and_verify(request.question)
+        )
+
+        # Step 3: Only verified sanitized strings reach Ollama.
+
+        answer = ask_ollama(
+            question=sanitized_question,
+            sanitized_page_content=sanitized_content
+        )
+
+        return {
+            "status": "success",
+            "verified": True,
+            "answer": answer,
+            "sanitized_question": sanitized_question,
+            "content_detections": len(content_detections),
+            "question_detections": len(question_detections),
+            "llm_provider": "ollama",
+            "llm_model": "qwen3:4b"
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="LLM processing failed. Content was blocked."
         )

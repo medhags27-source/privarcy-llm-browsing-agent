@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QA Practice Hub Synthetic Mock (Try it Yourself)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .toolbar { margin-bottom: 14px; }
+    .workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    textarea, iframe { width: 100%; height: 320px; border: 1px solid #ccc; border-radius: 6px; padding: 8px; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>QA Practice Hub — Try it Yourself</h1>
+    <a href="/">← Back</a>
+  </header>
+
+  <div class="toolbar">
+    <label class="tryit-section-picker" for="tryit-section">
+      <span>Practice section</span>
+      <select id="tryit-section" data-testid="tryit-section">
+        <option value="home">Overview</option>
+        <option value="inputs" selected>Inputs</option>
+        <option value="forms">Forms</option>
+        <option value="otp-login">OTP Login</option>
+        <option value="selection">Selection</option>
+        <option value="buttons">Buttons</option>
+        <option value="tables">Tables</option>
+        <option value="dynamic">Dynamic</option>
+        <option value="changing-attrs">Changing Attributes</option>
+        <option value="alerts">Alerts</option>
+        <option value="advanced">Advanced</option>
+        <option value="shopping">Shopping</option>
+        <option value="practice-lab">Practice Lab</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="workspace">
+    <section>
+      <label for="tryit-code">Your Automation Script</label>
+      <p>Python · Java · C# · Playwright · Robot — no imports needed</p>
+      <textarea id="tryit-code" data-testid="tryit-code"># Python Selenium example:
+driver.find_element(By.ID, "text-input").clear()
+driver.find_element(By.ID, "text-input").send_keys("Alex")
+driver.find_element(By.ID, "email-input").send_keys("alex@test.com")</textarea>
+    </section>
+
+    <section>
+      <iframe id="hub-frame" title="Practice Hub section" src="qa_practice_hub_frame.html" data-testid="hub-frame"></iframe>
+    </section>
+  </div>
+</body>
+</html>

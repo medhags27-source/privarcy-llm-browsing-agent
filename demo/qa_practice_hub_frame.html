@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QA Practice Hub Inputs Frame</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 12px; }
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-weight: bold; font-size: 13px; margin-bottom: 4px; }
+    input { width: 100%; padding: 7px; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <section class="practice-section practice-panel" id="inputs">
+    <h2>Text Inputs</h2>
+    <div class="form-group">
+      <label for="text-input">Text Input</label>
+      <input type="text" id="text-input" name="textInput" placeholder="Enter your name" data-testid="text-input" value="John Smith">
+    </div>
+    <div class="form-group">
+      <label for="email-input">Email Input</label>
+      <input type="email" id="email-input" name="email" placeholder="you@example.com" data-testid="email-input" value="test@example.com">
+    </div>
+    <div class="form-group">
+      <label for="password-input">Password Input</label>
+      <input type="password" id="password-input" name="password" data-testid="password-input" value="dummyPass123">
+    </div>
+    <div class="form-group">
+      <label for="number-input">Number Input</label>
+      <input type="number" id="number-input" name="quantity" min="1" max="100" value="3" data-testid="number-input">
+    </div>
+  </section>
+
+  <section class="practice-section practice-panel" id="otp-login" hidden>
+    <h2>OTP Login</h2>
+    <input type="text" id="otp-digit-1" autocomplete="one-time-code" aria-label="OTP digit 1" value="849201">
+  </section>
+</body>
+</html>

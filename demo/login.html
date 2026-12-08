@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Demo Login Portal (Synthetic Data)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 460px; margin: 40px auto; padding: 20px; background: #f7f8fc; }
+    .card { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    label { display: block; margin-top: 12px; font-weight: bold; font-size: 13px; }
+    input { width: 100%; padding: 9px; margin-top: 4px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+    button { margin-top: 18px; width: 100%; padding: 10px; background: #5b5bd6; color: #fff; border: none; border-radius: 8px; font-weight: bold; }
+    .note { font-size: 12px; color: #666; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Demo Account Login</h1>
+    <p>Sign in with your synthetic test credentials to view your course dashboard (Java and Python).</p>
+    <form>
+      <label for="first_name">First Name</label>
+      <input id="first_name" name="first_name" type="text" value="Aarav">
+
+      <label for="last_name">Last Name</label>
+      <input id="last_name" name="last_name" type="text" value="Sharma">
+
+      <label for="login_email">Email Address</label>
+      <input id="login_email" name="email" type="email" autocomplete="email" value="test@example.com">
+
+      <label for="login_password">Password</label>
+      <input id="login_password" name="password" type="password" autocomplete="current-password" value="dummyPass123">
+
+      <label for="login_otp">Verification Code (OTP)</label>
+      <input id="login_otp" name="otp" type="text" autocomplete="one-time-code" value="849201">
+
+      <button type="button">Sign In</button>
+    </form>
+    <p class="note">← Back to Course Catalog</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Test-Mode Isolated Payment Frame</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 12px; background: #fafbff; }
+    label { display: block; margin-top: 8px; font-weight: bold; font-size: 12px; }
+    input { width: 100%; padding: 6px; margin-top: 3px; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <form>
+    <label for="cc_num">Card Number (Test Mode)</label>
+    <input id="cc_num" autocomplete="cc-number" value="4111 1111 1111 1111">
+
+    <label for="cc_exp">Expiry Date</label>
+    <input id="cc_exp" autocomplete="cc-exp" value="12/30">
+
+    <label for="cc_cvv">CVV</label>
+    <input id="cc_cvv" autocomplete="cc-csc" value="739">
+  </form>
+</body>
+</html>

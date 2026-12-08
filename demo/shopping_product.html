@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Demo Shopping Product Page (Synthetic)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 680px; margin: 32px auto; padding: 20px; background: #f7f8fc; }
+    .card { background: #fff; padding: 22px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    nav { font-size: 12px; color: #555; margin-bottom: 12px; }
+    .price { font-size: 20px; font-weight: bold; color: #1c7c45; margin: 8px 0; }
+    select, input { padding: 7px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <nav>Apps &amp; Games · Computers &amp; Accessories · Garden &amp; Outdoors · Grocery &amp; Gourmet Foods · Streetwear &amp; Casual Comfort</nav>
+    <h1>Noise-Canceling Wireless Headphones (Model WH-500)</h1>
+    <p>Rating: PG · 4.5 out of 5 stars · 2 years warranty · Language: EN</p>
+    <div class="price">Order total: 1299 · FREE delivery Sun, 13 Dec</div>
+    <p>Get it by Thu, 10 Dec · Arrives Fri, 11 Dec FN3 Men · Paid with Mastercard accepted</p>
+    <p>Docs: <a href="https://example.com/products/headphones">https://example.com/products/headphones</a></p>
+
+    <form>
+      <label for="ship_qty">Quantity</label>
+      <input id="ship_qty" name="quantity" type="number" value="2">
+
+      <label for="ship_country">Shipping Country (Optional Preview)</label>
+      <select id="ship_country" name="country">
+        <option value="">Select country</option>
+        <option value="au">Australia</option>
+        <option value="uk">United Kingdom</option>
+        <option value="de">Germany</option>
+      </select>
+    </form>
+  </div>
+</body>
+</html>
