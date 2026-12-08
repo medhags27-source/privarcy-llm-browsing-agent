@@ -1,3 +1,4 @@
 fastapi
-uvicornspacy==3.8.18
+uvicorn
+spacy==3.8.18
 requests
