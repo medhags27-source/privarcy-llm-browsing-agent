@@ -1,60 +1,1116 @@
 {
+    "dataset": "C:\\Users\\medha\\OneDrive\\Desktop\\privacy llm browser\\data\\evaluation\\realistic_test.jsonl",
     "documents": 20,
-    "expected_entities": 29,
-    "predicted_entities": 29,
-    "span_detection": {
-        "true_positives": 29,
-        "false_positives": 0,
-        "false_negatives": 0,
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0
-    },
-    "strict_entity_classification": {
-        "correct_entities": 23,
-        "label_accuracy_on_matched_spans": 0.7931034482758621,
-        "precision": 0.7931034482758621,
-        "recall": 0.7931034482758621,
-        "f1": 0.7931034482758621
-    },
-    "label_mismatches": [
-        {
-            "document": 5,
-            "value": "12 March 1998",
-            "expected": "date_of_birth",
-            "predicted": "date"
+    "results": {
+        "raw_spacy": {
+            "documents": 20,
+            "expected_entities": 29,
+            "predicted_entities": 28,
+            "span_detection": {
+                "precision": 1.0,
+                "recall": 0.9655172413793104,
+                "f1": 0.9824561403508771,
+                "true_positives": 28,
+                "false_positives": 0,
+                "false_negatives": 1
+            },
+            "strict_entity_classification": {
+                "precision": 0.7857142857142857,
+                "recall": 0.7586206896551724,
+                "f1": 0.7719298245614034,
+                "true_positives": 22,
+                "false_positives": 6,
+                "false_negatives": 7
+            },
+            "per_label": {
+                "account_number": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "api_key": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                },
+                "bank_routing_number": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "certificate_license_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "city": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 2,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "company_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "credit_debit_card": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "customer_id": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "date": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                },
+                "date_of_birth": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "email": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "employee_id": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "first_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 6,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "health_plan_beneficiary_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "ipv4": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "last_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "license_plate": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "occupation": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 2,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "password": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "phone": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "postcode": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "state": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "street_address": {
+                    "precision": 0.5,
+                    "recall": 1.0,
+                    "f1": 0.6666666666666666,
+                    "true_positives": 1,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "user_name": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                }
+            },
+            "label_mismatches": [
+                {
+                    "document": 5,
+                    "value": "12 March 1998",
+                    "expected": "date_of_birth",
+                    "predicted": "date"
+                },
+                {
+                    "document": 9,
+                    "value": "skywalker_27",
+                    "expected": "user_name",
+                    "predicted": "api_key"
+                },
+                {
+                    "document": 10,
+                    "value": "ABC-4821",
+                    "expected": "license_plate",
+                    "predicted": "health_plan_beneficiary_number"
+                },
+                {
+                    "document": 15,
+                    "value": "sk_test_ABC123XYZ789",
+                    "expected": "api_key",
+                    "predicted": "user_name"
+                },
+                {
+                    "document": 17,
+                    "value": "18 September 2025",
+                    "expected": "date",
+                    "predicted": "street_address"
+                },
+                {
+                    "document": 18,
+                    "value": "CUST-908172",
+                    "expected": "customer_id",
+                    "predicted": "certificate_license_number"
+                }
+            ],
+            "missed_spans": [
+                {
+                    "document": 3,
+                    "value": "+1 415 555 0136",
+                    "count": 1
+                }
+            ],
+            "unexpected_spans": []
         },
-        {
-            "document": 9,
-            "value": "skywalker_27",
-            "expected": "user_name",
-            "predicted": "api_key"
+        "guarded_spacy": {
+            "documents": 20,
+            "expected_entities": 29,
+            "predicted_entities": 28,
+            "span_detection": {
+                "precision": 1.0,
+                "recall": 0.9655172413793104,
+                "f1": 0.9824561403508771,
+                "true_positives": 28,
+                "false_positives": 0,
+                "false_negatives": 1
+            },
+            "strict_entity_classification": {
+                "precision": 0.7857142857142857,
+                "recall": 0.7586206896551724,
+                "f1": 0.7719298245614034,
+                "true_positives": 22,
+                "false_positives": 6,
+                "false_negatives": 7
+            },
+            "per_label": {
+                "account_number": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "api_key": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                },
+                "bank_routing_number": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "certificate_license_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "city": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 2,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "company_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "credit_debit_card": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "customer_id": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "date": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                },
+                "date_of_birth": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "email": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "employee_id": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "first_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 6,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "health_plan_beneficiary_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "ipv4": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "last_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "license_plate": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "occupation": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 2,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "password": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "phone": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "postcode": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "state": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "street_address": {
+                    "precision": 0.5,
+                    "recall": 1.0,
+                    "f1": 0.6666666666666666,
+                    "true_positives": 1,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "user_name": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                }
+            },
+            "label_mismatches": [
+                {
+                    "document": 5,
+                    "value": "12 March 1998",
+                    "expected": "date_of_birth",
+                    "predicted": "date"
+                },
+                {
+                    "document": 9,
+                    "value": "skywalker_27",
+                    "expected": "user_name",
+                    "predicted": "api_key"
+                },
+                {
+                    "document": 10,
+                    "value": "ABC-4821",
+                    "expected": "license_plate",
+                    "predicted": "health_plan_beneficiary_number"
+                },
+                {
+                    "document": 15,
+                    "value": "sk_test_ABC123XYZ789",
+                    "expected": "api_key",
+                    "predicted": "user_name"
+                },
+                {
+                    "document": 17,
+                    "value": "18 September 2025",
+                    "expected": "date",
+                    "predicted": "street_address"
+                },
+                {
+                    "document": 18,
+                    "value": "CUST-908172",
+                    "expected": "customer_id",
+                    "predicted": "certificate_license_number"
+                }
+            ],
+            "missed_spans": [
+                {
+                    "document": 3,
+                    "value": "+1 415 555 0136",
+                    "count": 1
+                }
+            ],
+            "unexpected_spans": []
         },
-        {
-            "document": 10,
-            "value": "ABC-4821",
-            "expected": "license_plate",
-            "predicted": "health_plan_beneficiary_number"
+        "regex_only": {
+            "documents": 20,
+            "expected_entities": 29,
+            "predicted_entities": 3,
+            "span_detection": {
+                "precision": 1.0,
+                "recall": 0.10344827586206896,
+                "f1": 0.1875,
+                "true_positives": 3,
+                "false_positives": 0,
+                "false_negatives": 26
+            },
+            "strict_entity_classification": {
+                "precision": 1.0,
+                "recall": 0.10344827586206896,
+                "f1": 0.1875,
+                "true_positives": 3,
+                "false_positives": 0,
+                "false_negatives": 26
+            },
+            "per_label": {
+                "account_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "api_key": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "bank_routing_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "city": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 2
+                },
+                "company_name": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "credit_debit_card": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "customer_id": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "date": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "date_of_birth": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "email": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "employee_id": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "first_name": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 6
+                },
+                "ipv4": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "last_name": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "license_plate": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "occupation": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 2
+                },
+                "password": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "phone": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "postcode": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "state": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "street_address": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "user_name": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                }
+            },
+            "label_mismatches": [],
+            "missed_spans": [
+                {
+                    "document": 1,
+                    "value": "Olivia",
+                    "count": 1
+                },
+                {
+                    "document": 1,
+                    "value": "Carter",
+                    "count": 1
+                },
+                {
+                    "document": 1,
+                    "value": "software engineer",
+                    "count": 1
+                },
+                {
+                    "document": 2,
+                    "value": "Daniel",
+                    "count": 1
+                },
+                {
+                    "document": 4,
+                    "value": "742 Evergreen Terrace",
+                    "count": 1
+                },
+                {
+                    "document": 4,
+                    "value": "Springfield",
+                    "count": 1
+                },
+                {
+                    "document": 5,
+                    "value": "Maya",
+                    "count": 1
+                },
+                {
+                    "document": 5,
+                    "value": "12 March 1998",
+                    "count": 1
+                },
+                {
+                    "document": 7,
+                    "value": "EMP-80421",
+                    "count": 1
+                },
+                {
+                    "document": 7,
+                    "value": "Olivia",
+                    "count": 1
+                },
+                {
+                    "document": 8,
+                    "value": "192.168.10.25",
+                    "count": 1
+                },
+                {
+                    "document": 9,
+                    "value": "skywalker_27",
+                    "count": 1
+                },
+                {
+                    "document": 9,
+                    "value": "BlueRiver!92",
+                    "count": 1
+                },
+                {
+                    "document": 10,
+                    "value": "ABC-4821",
+                    "count": 1
+                },
+                {
+                    "document": 11,
+                    "value": "Sophia",
+                    "count": 1
+                },
+                {
+                    "document": 11,
+                    "value": "Northstar Technologies",
+                    "count": 1
+                },
+                {
+                    "document": 11,
+                    "value": "data analyst",
+                    "count": 1
+                },
+                {
+                    "document": 12,
+                    "value": "765432109876",
+                    "count": 1
+                },
+                {
+                    "document": 13,
+                    "value": "021000021",
+                    "count": 1
+                },
+                {
+                    "document": 14,
+                    "value": "560001",
+                    "count": 1
+                },
+                {
+                    "document": 15,
+                    "value": "sk_test_ABC123XYZ789",
+                    "count": 1
+                },
+                {
+                    "document": 16,
+                    "value": "Ava",
+                    "count": 1
+                },
+                {
+                    "document": 16,
+                    "value": "Austin",
+                    "count": 1
+                },
+                {
+                    "document": 16,
+                    "value": "Texas",
+                    "count": 1
+                },
+                {
+                    "document": 17,
+                    "value": "18 September 2025",
+                    "count": 1
+                },
+                {
+                    "document": 18,
+                    "value": "CUST-908172",
+                    "count": 1
+                }
+            ],
+            "unexpected_spans": []
         },
-        {
-            "document": 15,
-            "value": "sk_test_ABC123XYZ789",
-            "expected": "api_key",
-            "predicted": "user_name"
-        },
-        {
-            "document": 17,
-            "value": "18 September 2025",
-            "expected": "date",
-            "predicted": "street_address"
-        },
-        {
-            "document": 18,
-            "value": "CUST-908172",
-            "expected": "customer_id",
-            "predicted": "certificate_license_number"
+        "hybrid": {
+            "documents": 20,
+            "expected_entities": 29,
+            "predicted_entities": 29,
+            "span_detection": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0,
+                "true_positives": 29,
+                "false_positives": 0,
+                "false_negatives": 0
+            },
+            "strict_entity_classification": {
+                "precision": 0.7931034482758621,
+                "recall": 0.7931034482758621,
+                "f1": 0.7931034482758621,
+                "true_positives": 23,
+                "false_positives": 6,
+                "false_negatives": 6
+            },
+            "per_label": {
+                "account_number": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "api_key": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                },
+                "bank_routing_number": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "certificate_license_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "city": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 2,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "company_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "credit_debit_card": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "customer_id": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "date": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                },
+                "date_of_birth": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "email": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "employee_id": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "first_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 6,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "health_plan_beneficiary_number": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "ipv4": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "last_name": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "license_plate": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 0,
+                    "false_negatives": 1
+                },
+                "occupation": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 2,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "password": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "phone": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "postcode": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "state": {
+                    "precision": 1.0,
+                    "recall": 1.0,
+                    "f1": 1.0,
+                    "true_positives": 1,
+                    "false_positives": 0,
+                    "false_negatives": 0
+                },
+                "street_address": {
+                    "precision": 0.5,
+                    "recall": 1.0,
+                    "f1": 0.6666666666666666,
+                    "true_positives": 1,
+                    "false_positives": 1,
+                    "false_negatives": 0
+                },
+                "user_name": {
+                    "precision": 0.0,
+                    "recall": 0.0,
+                    "f1": 0.0,
+                    "true_positives": 0,
+                    "false_positives": 1,
+                    "false_negatives": 1
+                }
+            },
+            "label_mismatches": [
+                {
+                    "document": 5,
+                    "value": "12 March 1998",
+                    "expected": "date_of_birth",
+                    "predicted": "date"
+                },
+                {
+                    "document": 9,
+                    "value": "skywalker_27",
+                    "expected": "user_name",
+                    "predicted": "api_key"
+                },
+                {
+                    "document": 10,
+                    "value": "ABC-4821",
+                    "expected": "license_plate",
+                    "predicted": "health_plan_beneficiary_number"
+                },
+                {
+                    "document": 15,
+                    "value": "sk_test_ABC123XYZ789",
+                    "expected": "api_key",
+                    "predicted": "user_name"
+                },
+                {
+                    "document": 17,
+                    "value": "18 September 2025",
+                    "expected": "date",
+                    "predicted": "street_address"
+                },
+                {
+                    "document": 18,
+                    "value": "CUST-908172",
+                    "expected": "customer_id",
+                    "predicted": "certificate_license_number"
+                }
+            ],
+            "missed_spans": [],
+            "unexpected_spans": []
         }
-    ],
-    "missed_spans": [],
-    "unexpected_spans": []
+    }
 }

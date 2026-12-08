@@ -1,0 +1,182 @@
+{
+    "documents_scanned": 8000,
+    "academic_degree_documents": 55,
+    "temperature_document_counts": {
+        "kelvin": 16,
+        "fahrenheit": 3,
+        "celsius": 1
+    },
+    "temperature_match_counts": {
+        "kelvin": 18,
+        "fahrenheit": 3,
+        "celsius": 2
+    },
+    "annotation_overlaps": {
+        "kelvin:license_plate": 1
+    },
+    "examples": [
+        {
+            "line": 968,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": " requirements.\n\n**Technical Specifications**\n\n- Resolution: 4K\n- Format: DPX sequence\n- Language: English\n\n**Timeline**\n\nT",
+            "overlapping_labels": []
+        },
+        {
+            "line": 980,
+            "category": "kelvin",
+            "matched_text": "401K",
+            "context": "**Government 401K Contribution Form**\n\n**Personal Information**\n\nEmployee Nam",
+            "overlapping_labels": []
+        },
+        {
+            "line": 1010,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": "*Televisions**\n\n**SKU:** ELEC-001\n\n**Description:** 55-inch 4K Ultra HD Smart TV\n\n**Price:** $499.99\n\n**Dimensions:** 48.5",
+            "overlapping_labels": []
+        },
+        {
+            "line": 1416,
+            "category": "kelvin",
+            "matched_text": "401K",
+            "context": "hereby elect to contribute a percentage of my salary to the 401K plan. Please process my contribution based on the percentag",
+            "overlapping_labels": []
+        },
+        {
+            "line": 1416,
+            "category": "kelvin",
+            "matched_text": "401K",
+            "context": "I have read and understood the terms and conditions of this 401K Contribution Form. This document is issued by a government ",
+            "overlapping_labels": []
+        },
+        {
+            "line": 1999,
+            "category": "kelvin",
+            "matched_text": "401k",
+            "context": "Please select the retirement plan you wish to enroll in:\n\n- 401k\n- 403b\n- 457\n\n**Contribution Amounts**\n\nPlease specify the ",
+            "overlapping_labels": []
+        },
+        {
+            "line": 2275,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": "or VFX: $250,000\n\n**Technical Requirements**\n\n- Resolution: 4K\n- Frame rate: 24 fps\n- Software: Autodesk Maya, Adobe After",
+            "overlapping_labels": []
+        },
+        {
+            "line": 2381,
+            "category": "fahrenheit",
+            "matched_text": "98.6\u00b0F",
+            "context": "pm\n- Respiratory Rate: 16 breaths per minute\n- Temperature: 98.6\u00b0F\n\n**Physical Examination Findings**\n\n- General: Patient appe",
+            "overlapping_labels": []
+        },
+        {
+            "line": 2383,
+            "category": "kelvin",
+            "matched_text": "401K",
+            "context": "**Government Entity 401K Contribution Form**\n\n**Employee Information**\n\n| Field     ",
+            "overlapping_labels": []
+        },
+        {
+            "line": 2556,
+            "category": "kelvin",
+            "matched_text": "401K",
+            "context": "This 401K Contribution Form is completed by Carry Sikes, who has the ",
+            "overlapping_labels": []
+        },
+        {
+            "line": 3465,
+            "category": "kelvin",
+            "matched_text": "59K",
+            "context": "tion process must be registered under the license plate F29 59K.\n\n6. **Customer Information**\n   6.1. For all communication",
+            "overlapping_labels": [
+                "license_plate"
+            ]
+        },
+        {
+            "line": 4730,
+            "category": "fahrenheit",
+            "matched_text": "55\u00b0F",
+            "context": "s a mix of sun and clouds with temperatures hovering around 55\u00b0F. Farmers in the area should expect light precipitation with",
+            "overlapping_labels": []
+        },
+        {
+            "line": 4984,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": "ayer support\n- Real-time preview\n- Customizable templates\n- 4K video support\n\n**Troubleshooting**\n\nIf you encounter any is",
+            "overlapping_labels": []
+        },
+        {
+            "line": 5610,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": "chnical Aspects**\n   - **Resolution**: The video is shot in 4K resolution, offering clear and detailed visuals.\n   - **Fra",
+            "overlapping_labels": []
+        },
+        {
+            "line": 5866,
+            "category": "kelvin",
+            "matched_text": "8K",
+            "context": "|\n| **Camera Support**        | Triple 108 MP camera setup, 8K video recording                           |\n| **Connectivit",
+            "overlapping_labels": []
+        },
+        {
+            "line": 6437,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": "1 week             |\n| **Deliverable Formats**  | HD 1080p, 4K UHD, Stereoscopic 3D                                       ",
+            "overlapping_labels": []
+        },
+        {
+            "line": 6437,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": " Siege\", Scene: Castle Destruction | 4 weeks              | 4K UHD                 |\n| 3               | Magic Portal     ",
+            "overlapping_labels": []
+        },
+        {
+            "line": 6918,
+            "category": "kelvin",
+            "matched_text": "4000K",
+            "context": "tlets:** Leviton, white, decora style.\n- **Fixtures:** LED, 4000K color temperature.\n\n**Panel Schedules:**\n\n- **Main Panel:**",
+            "overlapping_labels": []
+        },
+        {
+            "line": 7001,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": " of travel footage from around the world. The resolution is 4K, providing sharp and detailed visuals, with a smooth frame ",
+            "overlapping_labels": []
+        },
+        {
+            "line": 7106,
+            "category": "kelvin",
+            "matched_text": "4K",
+            "context": "Media supports a wide range of media formats, including HD, 4K, and 3D. For more detailed information, you can visit our F",
+            "overlapping_labels": []
+        },
+        {
+            "line": 7401,
+            "category": "fahrenheit",
+            "matched_text": "98.6\u00b0F",
+            "context": "72 bpm, Respiratory rate 18 breaths per minute, Temperature 98.6\u00b0F\n- **General Appearance:** Alert and oriented, no acute dist",
+            "overlapping_labels": []
+        },
+        {
+            "line": 7518,
+            "category": "celsius",
+            "matched_text": "20\u00b0C",
+            "context": "ct tissue samples and store them in a sterile container at -20\u00b0C until processing.\n\n2. **Lysis:**\n   - Add 500 \u00b5l of lysis b",
+            "overlapping_labels": []
+        },
+        {
+            "line": 7518,
+            "category": "celsius",
+            "matched_text": "55\u00b0C",
+            "context": "ube.\n   - Mix gently using a vortex mixer.\n   - Incubate at 55\u00b0C for 2 hours.\n\n3. **DNA Extraction:**\n   - Add 500 \u00b5l of phe",
+            "overlapping_labels": []
+        }
+    ]
+}
