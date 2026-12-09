@@ -356,3 +356,91 @@ def test_patched_pipeline_sends_only_redacted_placeholders_to_llm(monkeypatch):
     assert "English" in sanitized
     for secret in ("Aarav Sharma", "INV-2025-12-04", "aarav.test@example.com", "9876543210"):
         assert secret not in sanitized
+
+
+def test_colonless_compound_person_labels_refine_while_generic_name_and_companies_stay_conservative(monkeypatch):
+    # Positive: colon-less compound person labels redact cleanly without WARN block
+    for content, expected_name in (
+        ("Full name Meera Sharma", "Meera Sharma"),
+        ("Customer Name Nisha Patel", "Nisha Patel"),
+        ("Patient Name Aarav Sharma", "Aarav Sharma"),
+    ):
+        dets = main.detect_all_pii(content)
+        assert dets, f"Expected person detection for {content!r}"
+        assert all(main.get_pii_action(d["type"]) == main.REDACT for d in dets), (content, dets)
+        assert not any(d["type"] == "company_name" for d in dets), (content, dets)
+
+        resp = client.post("/api/capture", json={"content": content})
+        assert resp.status_code == 200
+        sanitized = resp.json()["sanitized_content"]
+        for token in expected_name.split():
+            assert token not in sanitized
+
+    # Unit guard check: generic 'Name' without separator stays conservative (no refinement)
+    generic_no_sep = "Name Meera Sharma"
+    generic_dets = main.detect_all_pii(generic_no_sep)
+    assert any(d["type"] == "company_name" for d in generic_dets), generic_dets
+
+    # Negative: non-person/company contexts stay WARN and never trigger LLM
+    llm_calls = []
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    for warn_content in (
+        "From: Acme Retail",
+        "Name: BrightPath Solutions",
+        "Full Name: BrightPath Solutions Pvt Ltd",
+    ):
+        dets = main.detect_all_pii(warn_content)
+        assert any(d["type"] == "company_name" for d in dets), (warn_content, dets)
+        assert not any(d["type"] == "full_name" for d in dets), (warn_content, dets)
+
+        resp_cap = client.post("/api/capture", json={"content": warn_content})
+        assert resp_cap.status_code == 422
+        assert "company_name" in resp_cap.json()["detail"]["warning_categories"]
+
+        resp_ask = client.post("/api/ask", json={"content": warn_content, "question": "Who is this?"})
+        assert resp_ask.status_code == 422
+        assert llm_calls == []
+
+
+def test_bare_five_plus_digit_reference_ids_and_date_guardrails(monkeypatch):
+    # Positive: 5+ digit bare order/invoice/receipt references refine to unique_id (REDACT)
+    for content, raw_id in (
+        ("Order 20481 has shipped", "20481"),
+        ("Invoice 58291 processed", "58291"),
+        ("Receipt 729104 generated", "729104"),
+    ):
+        dets = main.detect_all_pii(content)
+        assert any(d["type"] == "unique_id" and content[d["start"]:d["end"]] == raw_id for d in dets), (
+            content, dets
+        )
+        resp = client.post("/api/capture", json={"content": content})
+        assert resp.status_code == 200
+        assert "[REDACTED:unique_id]" in resp.json()["sanitized_content"]
+        assert raw_id not in resp.json()["sanitized_content"]
+
+    # Negative: 4-digit year and genuine date-qualified inputs remain WARN (never unique_id)
+    llm_calls = []
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    for date_content in (
+        "Order 2024",
+        "Order Date: 2025-12-30",
+        "Invoice Date: 2025-12-30",
+        "Order 20481 (due date)",
+        "Order 20481\nDue Date",
+    ):
+        dets = main.detect_all_pii(date_content)
+        assert not any(d["type"] == "unique_id" for d in dets), (date_content, dets)
+        assert any(d["type"] == "date" for d in dets), (date_content, dets)
+
+        resp_cap = client.post("/api/capture", json={"content": date_content})
+        assert resp_cap.status_code == 422
+        assert "date" in resp_cap.json()["detail"]["warning_categories"]
+
+        resp_ask = client.post("/api/ask", json={"content": date_content, "question": "Summarize."})
+        assert resp_ask.status_code == 422
+        assert llm_calls == []
+
+    # Preceding date labels on INV-* codes remain rejected as unique_id
+    for inv_date in ("Due Date: INV-2024-001", "Expiry Date: INV-2024-001"):
+        dets = main.detect_all_pii(inv_date)
+        assert not any(d["type"] == "unique_id" for d in dets), (inv_date, dets)

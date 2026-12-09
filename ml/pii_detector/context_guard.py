@@ -80,10 +80,11 @@ _EXPLICIT_PERSON_PREFIX = re.compile(
     r"(?<!\bcompany\s)(?<!\bbusiness\s)(?<!\borganization\s)(?<!\borganisation\s)"
     r"(?<!\bmerchant\s)(?<!\bvendor\s)(?<!\bseller\s)(?<!\bemployer\s)"
     r"(?<!\bproduct\s)(?<!\bitem\s)(?<!\bfile\s)(?<!\buser\s)"
-    r"(?:full\s*name|first\s*name|last\s*name|customer\s*name|holder\s*name|"
+    r"(?:(?:full\s*name|first\s*name|last\s*name|customer\s*name|holder\s*name|"
     r"account\s*holder(?:\s*name)?|card\s*holder(?:\s*name)?|cardholder(?:\s*name)?|"
     r"recipient(?:\s*name)?|patient\s*name|applicant\s*name|employee\s*name|"
-    r"passenger\s*name|name)\s*[:#=-]\s*$",
+    r"passenger\s*name)(?:\s*[:#=-]\s*|\s+)"
+    r"|name\s*[:#=-]\s*)$",
     re.IGNORECASE,
 )
 
@@ -112,6 +113,14 @@ _INVOICE_SPAN_CODE = re.compile(
     r"^(?:INV|REC|BILL|ORD)[-/]?\d+(?:[-/]\d+)*$",
     re.IGNORECASE,
 )
+
+_BARE_REFERENCE_PREFIX = re.compile(
+    r"(?:^|[\s|;,-])"
+    r"(?:invoice|inv\.?|bill|receipt|order|ref(?:erence)?|ticket)\s*[:#=-]?\s*$",
+    re.IGNORECASE,
+)
+
+_FIVE_PLUS_DIGITS = re.compile(r"^\d{5,}$")
 
 _STRICT_DATE_CUE_NEARBY = re.compile(
     r"\b(?:date|dated|due|dob|birth|born|expir(?:y|es|ation)|valid\s+thru|"
@@ -440,6 +449,45 @@ _TRAILING_STACKED_DATE_CUE = re.compile(
 )
 
 
+def _has_trailing_date_cue(text: str, end: int, line_end: int) -> bool:
+    """Return True when the text after the span qualifies it as a date."""
+    raw_suffix = text[end:line_end]
+    same_clause_suffix = re.split(
+        r"[|;\t]| {3,}|,\s*(?=[A-Za-z][A-Za-z\s]{1,30}[:=#])",
+        raw_suffix,
+        maxsplit=1,
+    )[0][:40]
+    if _STRICT_DATE_CUE_NEARBY.search(same_clause_suffix):
+        return True
+
+    if not raw_suffix.strip() and line_end < len(text):
+        next_line = _next_nonempty_line(text, line_end)
+        if _TRAILING_STACKED_DATE_CUE.match(next_line):
+            return True
+
+    return False
+
+
+def _should_refine_bare_reference_to_unique_id(text: str, start: int, end: int) -> bool:
+    """Refine a 5+ digit span (e.g. 'Order 20481', 'Invoice 58291', 'Receipt 729104') to `unique_id`."""
+    span_text = text[start:end].strip()
+    if not _FIVE_PLUS_DIGITS.fullmatch(span_text):
+        return False
+
+    line_start, line_end, _ = _line_bounds(text, start, end)
+    prefix = text[line_start:start]
+    if _STRICT_DATE_CUE_NEARBY.search(prefix[-50:]):
+        return False
+    if _has_trailing_date_cue(text, end, line_end):
+        return False
+    if _ADDRESS_OR_STATE_CUES.search(prefix[-40:]) or re.search(
+        r"\b(?:pin|otp|cvv|zip|postal|pincode)\b", prefix[-40:], re.IGNORECASE
+    ):
+        return False
+
+    return bool(_BARE_REFERENCE_PREFIX.search(prefix))
+
+
 def _should_refine_invoice_date_to_unique_id(text: str, start: int, end: int) -> bool:
     """Refine a spacy `date` span to `unique_id` ONLY when clearly an invoice/bill ID."""
     span_text = text[start:end].strip()
@@ -451,25 +499,16 @@ def _should_refine_invoice_date_to_unique_id(text: str, start: int, end: int) ->
     if _STRICT_DATE_CUE_NEARBY.search(prefix[-50:]):
         return False
 
-    # Inspect trailing text within the same clause (stop before column delimiters or comma + new "Field:" key).
-    raw_suffix = text[end:line_end]
-    same_clause_suffix = re.split(
-        r"[|;\t]| {3,}|,\s*(?=[A-Za-z][A-Za-z\s]{1,30}[:=#])",
-        raw_suffix,
-        maxsplit=1,
-    )[0][:40]
-    if _STRICT_DATE_CUE_NEARBY.search(same_clause_suffix):
+    if _has_trailing_date_cue(text, end, line_end):
         return False
-
-    if not raw_suffix.strip() and line_end < len(text):
-        next_line = _next_nonempty_line(text, line_end)
-        if _TRAILING_STACKED_DATE_CUE.match(next_line):
-            return False
 
     if _INVOICE_SPAN_CODE.match(span_text):
         return True
 
     if _INVOICE_ID_PREFIX.search(prefix):
+        return True
+
+    if _should_refine_bare_reference_to_unique_id(text, start, end):
         return True
 
     if not prefix.strip() and line_start > 0:
@@ -532,7 +571,16 @@ def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
             if _is_non_personal_age(text, start, end):
                 continue
 
-        elif label in {"pin", "customer_id", "employee_id", "account_number", "unique_id", "cvv"}:
+        elif label in {"pin", "postcode"}:
+            if _should_refine_bare_reference_to_unique_id(text, start, end):
+                updated = dict(item)
+                updated["type"] = "unique_id"
+                refined.append(updated)
+                continue
+            if label == "pin" and _is_generic_storefront_number(text, start, end):
+                continue
+
+        elif label in {"customer_id", "employee_id", "account_number", "unique_id", "cvv"}:
             if _is_generic_storefront_number(text, start, end):
                 continue
 
