@@ -173,3 +173,186 @@ def test_bengaluru_shipping_question_blocks_ask_endpoint_with_422(monkeypatch):
     detail = resp.json()["detail"]
     assert "city" in detail["warning_categories"]
     assert llm_calls == []
+
+
+def test_person_name_labelled_refined_to_full_name_while_ambiguous_or_company_warns(monkeypatch):
+    # 1. Explicit person-name label -> full_name (REDACT), captured & redacted cleanly
+    for content in (
+        "Full Name: Aarav Sharma",
+        "Name: Aarav Sharma",
+        "Patient Name: Aarav Sharma",
+        "FULL NAME\nAarav Sharma",
+    ):
+        dets = main.detect_all_pii(content)
+        types = {d["type"] for d in dets}
+        assert "full_name" in types
+        assert "company_name" not in types
+
+        resp = client.post("/api/capture", json={"content": content})
+        assert resp.status_code == 200
+        assert "[REDACTED:full_name]" in resp.json()["sanitized_content"]
+        assert "Aarav Sharma" not in resp.json()["sanitized_content"]
+
+    # 2. Ambiguous unlabelled name & genuine company remain WARN -> 422 and zero LLM call
+    llm_calls = []
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    for warn_content in (
+        "Aarav Sharma signed the document.",
+        "Prepared by Aarav Sharma",
+        "Company Name: Aarav Technologies Pvt Ltd",
+        "Merchant: Acme Technologies Ltd",
+        "Full Name: BrightPath Solutions Pvt Ltd",
+        "Name: BrightPath Solutions",
+        "Vendor: Northstar Technologies",
+        "Name: Apex Holding & Co",
+    ):
+        resp_cap = client.post("/api/capture", json={"content": warn_content})
+        assert resp_cap.status_code == 422
+        assert "company_name" in resp_cap.json()["detail"]["warning_categories"]
+
+        resp_ask = client.post(
+            "/api/ask",
+            json={"content": warn_content, "question": "Summarize this page."},
+        )
+        assert resp_ask.status_code == 422
+        assert llm_calls == []
+
+
+def test_labelled_invoice_number_refined_to_unique_id_while_genuine_date_warns(monkeypatch):
+    # 3. Labelled and standalone prefixed invoice / receipt / bill / order IDs -> unique_id (REDACT)
+    for content, expected_val in (
+        ("Invoice Number: INV-2024-001", "INV-2024-001"),
+        ("Invoice No: INV-2025-12-04", "INV-2025-12-04"),
+        ("Invoice #: 2024-08-19", "2024-08-19"),
+        ("Receipt No: REC-2025-07-01", "REC-2025-07-01"),
+        ("Receipt No: REC-00941", "REC-00941"),
+        ("Bill No: 2025-03-15", "2025-03-15"),
+        ("Bill No: BILL-2026-42", "BILL-2026-42"),
+        ("Order ID: ORD-88120", "ORD-88120"),
+        ("INVOICE NUMBER\n2024-08-19", "2024-08-19"),
+        ("INV-2024-001", "INV-2024-001"),
+        ("INV-2025-12-04", "INV-2025-12-04"),
+        ("Order Summary: INV-2025-12-04", "INV-2025-12-04"),
+    ):
+        dets = main.detect_all_pii(content)
+        assert any(d["type"] == "unique_id" for d in dets), f"Failed on {content!r}: {dets}"
+        resp = client.post("/api/capture", json={"content": content})
+        assert resp.status_code == 200
+        assert "[REDACTED:unique_id]" in resp.json()["sanitized_content"]
+        assert expected_val not in resp.json()["sanitized_content"]
+
+    # 4 & 5. Genuine dates, trailing date cues, and ambiguous/unrelated invoice-like tokens remain WARN (date)
+    llm_calls = []
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    for date_content in (
+        "Invoice Date: 15/08/2025",
+        "Billing Date: 2024-08-19",
+        "Invoice #104 dated 2024-08-19",
+        "Invoice #: 2024-08-19 (due date)",
+        "Invoice #: 2024-08-19, due date",
+        "Order Ref: 2024-08-19 delivery date",
+        "Invoice No: 2024-08-19\nDue Date",
+        "Due Date: 2025-12-30",
+        "Event Code: 2024-08-19",
+        "2024-08-19",
+    ):
+        resp_cap = client.post("/api/capture", json={"content": date_content})
+        assert resp_cap.status_code == 422
+        assert "date" in resp_cap.json()["detail"]["warning_categories"]
+
+        resp_ask = client.post(
+            "/api/ask",
+            json={"content": date_content, "question": "What date is shown?"},
+        )
+        assert resp_ask.status_code == 422
+        assert llm_calls == []
+
+    # Same-line multi-column / comma-separated rows: invoice ID redacted as unique_id, adjacent date still blocks
+    for mixed_row in (
+        "Invoice No: INV-2025-12-04 | Invoice Date: 15/08/2025",
+        "Invoice No: INV-2025-12-04, Invoice Date: 15/08/2025",
+    ):
+        mixed_dets = {d["type"]: mixed_row[d["start"]:d["end"]] for d in main.detect_all_pii(mixed_row)}
+        assert mixed_dets.get("unique_id") == "INV-2025-12-04"
+        assert mixed_dets.get("date") == "15/08/2025"
+        mixed_resp = client.post("/api/capture", json={"content": mixed_row})
+        assert mixed_resp.status_code == 422
+        assert "date" in mixed_resp.json()["detail"]["warning_categories"]
+        assert "unique_id" in mixed_resp.json()["detail"]["redacted_categories"]
+
+
+def test_brightpath_solutions_spacy_detection_not_refined_to_full_name():
+    content = "Name: BrightPath Solutions"
+    raw_ents = [(e.text, e.label_) for e in main.nlp(content).ents]
+    assert ("BrightPath Solutions", "company_name") in raw_ents
+
+    dets = main.detect_all_pii(content)
+    assert [(d["type"], content[d["start"]:d["end"]]) for d in dets] == [
+        ("company_name", "BrightPath Solutions")
+    ]
+    assert main.get_pii_action("full_name") == main.REDACT
+
+
+def test_invoice_code_respects_preceding_date_labels_and_merges_without_duplicates():
+    # 1. Preceding date labels must NOT classify INV-* codes as unique_id
+    for blocked_or_date_text in (
+        "Due Date: INV-2024-001",
+        "Expiry Date: INV-2024-001",
+    ):
+        dets = main.detect_all_pii(blocked_or_date_text)
+        assert not any(d["type"] == "unique_id" for d in dets), (
+            f"Date-labelled span misclassified as unique_id: {dets}"
+        )
+
+    # Explicit Invoice No and standalone INV-2024-001 must detect as unique_id (REDACT)
+    for id_text in ("Invoice No: INV-2024-001", "INV-2024-001"):
+        dets = main.detect_all_pii(id_text)
+        assert [(d["type"], id_text[d["start"]:d["end"]], main.get_pii_action(d["type"])) for d in dets] == [
+            ("unique_id", "INV-2024-001", main.REDACT)
+        ]
+
+    # 2. When both regex and spaCy match the same span, merged output has zero duplicate spans
+    both_text = "Invoice No: INV-2025-12-04"
+    both_dets = main.detect_all_pii(both_text)
+    assert len(both_dets) == 1
+    assert both_dets[0]["type"] == "unique_id"
+    assert both_dets[0]["source"] == "regex+spacy"
+    assert main.get_pii_action(both_dets[0]["type"]) == main.REDACT
+
+    # 3. Overlapping detections preserve WARN priority over REDACT, and genuine date stays WARN
+    merged_overlap = main.merge_overlapping_detections([
+        {"type": "unique_id", "start": 12, "end": 26, "source": "regex"},
+        {"type": "date", "start": 12, "end": 26, "source": "spacy"},
+    ])
+    assert len(merged_overlap) == 1
+    assert merged_overlap[0]["type"] == "date"
+    assert main.get_pii_action(merged_overlap[0]["type"]) == main.WARN
+
+
+def test_patched_pipeline_sends_only_redacted_placeholders_to_llm(monkeypatch):
+    sent_payloads = []
+
+    def fake_ask_ollama(**kwargs):
+        sent_payloads.append(kwargs)
+        return "Summary complete."
+
+    monkeypatch.setattr(main, "ask_ollama", fake_ask_ollama)
+
+    content = (
+        "Full Name: Aarav Sharma\n"
+        "Invoice No: INV-2025-12-04\n"
+        "Email: aarav.test@example.com\n"
+        "Phone: +91 9876543210\n"
+        "Language: English"
+    )
+    resp = client.post("/api/ask", json={"content": content, "question": "What language is listed?"})
+    assert resp.status_code == 200
+    assert len(sent_payloads) == 1
+    sanitized = sent_payloads[0]["sanitized_page_content"]
+    assert "[REDACTED:full_name]" in sanitized
+    assert "[REDACTED:unique_id]" in sanitized
+    assert "[REDACTED:email]" in sanitized
+    assert "[REDACTED:phone_number]" in sanitized
+    assert "English" in sanitized
+    for secret in ("Aarav Sharma", "INV-2025-12-04", "aarav.test@example.com", "9876543210"):
+        assert secret not in sanitized

@@ -71,7 +71,51 @@ _COMPANY_KEEP_SUFFIXES = re.compile(
 
 _COMPANY_FIELD_CUES = re.compile(
     r"\b(?:company|employer|organization|organisation|vendor|seller|sold\s+by|"
-    r"manufacturer|work(?:s|ing)?\s+at|employed\s+by|client)\b",
+    r"manufacturer|work(?:s|ing)?\s+at|employed\s+by|client|merchant|business)\b",
+    re.IGNORECASE,
+)
+
+_EXPLICIT_PERSON_PREFIX = re.compile(
+    r"(?:^|[\s|;,-])"
+    r"(?<!\bcompany\s)(?<!\bbusiness\s)(?<!\borganization\s)(?<!\borganisation\s)"
+    r"(?<!\bmerchant\s)(?<!\bvendor\s)(?<!\bseller\s)(?<!\bemployer\s)"
+    r"(?<!\bproduct\s)(?<!\bitem\s)(?<!\bfile\s)(?<!\buser\s)"
+    r"(?:full\s*name|first\s*name|last\s*name|customer\s*name|holder\s*name|"
+    r"account\s*holder(?:\s*name)?|card\s*holder(?:\s*name)?|cardholder(?:\s*name)?|"
+    r"recipient(?:\s*name)?|patient\s*name|applicant\s*name|employee\s*name|"
+    r"passenger\s*name|name)\s*[:#=-]\s*$",
+    re.IGNORECASE,
+)
+
+_HONORIFIC_PREFIX = re.compile(r"\b(?:mr|mrs|ms|dr)\.?\s+$", re.IGNORECASE)
+
+_EXPLICIT_PERSON_HEADER_LINE = re.compile(
+    r"^\s*(?:full\s*name|customer\s*name|holder\s*name|account\s*holder|"
+    r"card\s*holder(?:\s*name)?|cardholder(?:\s*name)?|patient\s*name|"
+    r"applicant\s*name|recipient\s*name|employee\s*name)\s*[:=-]?\s*$",
+    re.IGNORECASE,
+)
+
+_INVOICE_ID_PREFIX = re.compile(
+    r"(?:\b(?:invoice|inv\.?|bill|receipt|order|purchase\s*order)\s*"
+    r"(?:number|no\.?|id|code|#)|"
+    r"(?:invoice|bill|receipt)\s*#)\s*[:#=-]?\s*$",
+    re.IGNORECASE,
+)
+
+_INVOICE_ID_HEADER_LINE = re.compile(
+    r"^\s*(?:invoice|inv\.?|bill|receipt|order)\s*(?:number|no\.?|id|#)\s*[:=-]?\s*$",
+    re.IGNORECASE,
+)
+
+_INVOICE_SPAN_CODE = re.compile(
+    r"^(?:INV|REC|BILL|ORD)[-/]?\d+(?:[-/]\d+)*$",
+    re.IGNORECASE,
+)
+
+_STRICT_DATE_CUE_NEARBY = re.compile(
+    r"\b(?:date|dated|due|dob|birth|born|expir(?:y|es|ation)|valid\s+thru|"
+    r"scheduled|arrives?|delivery)\b",
     re.IGNORECASE,
 )
 
@@ -334,6 +378,108 @@ def _is_non_personal_age(text: str, start: int, end: int) -> bool:
     return bool(_NON_PERSONAL_AGE_CUES.search(line_text) or _NON_PERSONAL_AGE_CUES.search(window))
 
 
+def _previous_nonempty_line(text: str, line_start: int) -> str:
+    pos = line_start - 1
+    while pos > 0:
+        prev_start = text.rfind("\n", 0, pos)
+        prev_start = 0 if prev_start == -1 else prev_start + 1
+        candidate = text[prev_start:pos].strip()
+        if candidate:
+            return candidate
+        pos = prev_start - 1
+    return ""
+
+
+def _should_refine_company_to_full_name(text: str, start: int, end: int) -> bool:
+    """Refine a spacy `company_name` span to `full_name` ONLY with explicit person context."""
+    span_text = text[start:end].strip()
+    if not span_text or "&" in span_text or re.search(r"\d", span_text):
+        return False
+    if _COMPANY_KEEP_SUFFIXES.search(span_text):
+        return False
+
+    words = re.findall(r"[A-Za-z][A-Za-z'.-]*", span_text)
+    if len(words) < 2 or len(words) > 4:
+        return False
+    if any(w.lower() in _UI_AND_CATEGORY_WORDS for w in words):
+        return False
+
+    line_start, _, line_text = _line_bounds(text, start, end)
+    if _COMPANY_FIELD_CUES.search(line_text):
+        return False
+
+    prefix = text[line_start:start]
+    if _EXPLICIT_PERSON_PREFIX.search(prefix) or _HONORIFIC_PREFIX.search(prefix):
+        return True
+
+    if not prefix.strip() and line_start > 0:
+        prev_line = _previous_nonempty_line(text, line_start)
+        if _EXPLICIT_PERSON_HEADER_LINE.match(prev_line):
+            return True
+
+    return False
+
+
+def _next_nonempty_line(text: str, line_end: int) -> str:
+    pos = line_end + 1
+    n = len(text)
+    while pos < n:
+        nxt_end = text.find("\n", pos)
+        nxt_end = n if nxt_end == -1 else nxt_end
+        candidate = text[pos:nxt_end].strip()
+        if candidate:
+            return candidate
+        pos = nxt_end + 1
+    return ""
+
+
+_TRAILING_STACKED_DATE_CUE = re.compile(
+    r"^\s*\(?(?:due\s*date|issue\s*date|birth\s*date|date\s+of\s+birth|dob|"
+    r"expir(?:y|ation)\s*date|delivery\s*date|scheduled\s*date)\b",
+    re.IGNORECASE,
+)
+
+
+def _should_refine_invoice_date_to_unique_id(text: str, start: int, end: int) -> bool:
+    """Refine a spacy `date` span to `unique_id` ONLY when clearly an invoice/bill ID."""
+    span_text = text[start:end].strip()
+    if not span_text or not re.search(r"\d", span_text):
+        return False
+
+    line_start, line_end, _ = _line_bounds(text, start, end)
+    prefix = text[line_start:start]
+    if _STRICT_DATE_CUE_NEARBY.search(prefix[-50:]):
+        return False
+
+    # Inspect trailing text within the same clause (stop before column delimiters or comma + new "Field:" key).
+    raw_suffix = text[end:line_end]
+    same_clause_suffix = re.split(
+        r"[|;\t]| {3,}|,\s*(?=[A-Za-z][A-Za-z\s]{1,30}[:=#])",
+        raw_suffix,
+        maxsplit=1,
+    )[0][:40]
+    if _STRICT_DATE_CUE_NEARBY.search(same_clause_suffix):
+        return False
+
+    if not raw_suffix.strip() and line_end < len(text):
+        next_line = _next_nonempty_line(text, line_end)
+        if _TRAILING_STACKED_DATE_CUE.match(next_line):
+            return False
+
+    if _INVOICE_SPAN_CODE.match(span_text):
+        return True
+
+    if _INVOICE_ID_PREFIX.search(prefix):
+        return True
+
+    if not prefix.strip() and line_start > 0:
+        prev_line = _previous_nonempty_line(text, line_start)
+        if not _STRICT_DATE_CUE_NEARBY.search(prev_line) and _INVOICE_ID_HEADER_LINE.match(prev_line):
+            return True
+
+    return False
+
+
 def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
     """Refine or filter spaCy detections using surrounding context."""
     refined = []
@@ -359,9 +505,19 @@ def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
         elif label == "company_name":
             if _is_non_sensitive_category_company(text, start, end):
                 continue
+            if _should_refine_company_to_full_name(text, start, end):
+                updated = dict(item)
+                updated["type"] = "full_name"
+                refined.append(updated)
+                continue
 
         elif label == "date":
             if _is_delivery_date_false_positive(text, start, end):
+                continue
+            if _should_refine_invoice_date_to_unique_id(text, start, end):
+                updated = dict(item)
+                updated["type"] = "unique_id"
+                refined.append(updated)
                 continue
 
         elif label == "url":
