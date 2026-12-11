@@ -268,10 +268,12 @@ console.log(JSON.stringify({
 
     assert "test@example.com" not in sanitized
     assert "alex@test.com" not in sanitized
-    assert "John" not in sanitized
-    assert "Smith" not in sanitized
-    assert "[REDACTED:first_name]" in sanitized
-    assert "[REDACTED:last_name]" in sanitized
+    assert "[REDACTED:first_name]" not in sanitized
+    assert "[REDACTED:last_name]" not in sanitized
+    assert not any(
+        d["type"] in {"first_name", "last_name", "full_name", "person_name"}
+        for d in cap_data["detections"]
+    )
     assert "[REDACTED:email]" in sanitized
     assert "[REDACTED:password]" in sanitized
     assert "Number Input: 3" in sanitized

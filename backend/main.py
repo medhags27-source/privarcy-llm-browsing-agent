@@ -84,8 +84,17 @@ REGEX_LABEL_MAP = {
     "EMAIL": "email",
     "PHONE": "phone_number",
     "CREDIT_CARD": "credit_debit_card",
+    "CVV": "cvv",
+    "CARD_EXPIRY": "card_expiry",
     "AADHAAR": "aadhaar",
 }
+
+NAME_SCOPE_EXCLUDED_CATEGORIES = frozenset({
+    "first_name",
+    "last_name",
+    "full_name",
+    "person_name",
+})
 
 _JAVA_PROGRAMMING_CUES = re.compile(
     r"\b(?:python|javascript|typescript|selenium|playwright|cypress|"
@@ -401,6 +410,8 @@ def detect_all_pii(text):
         for d in detections
         if d["type"] in {
             "credit_debit_card",
+            "cvv",
+            "card_expiry",
             "email",
             "phone_number",
             "aadhaar",
@@ -532,19 +543,33 @@ def verify_sanitization(sanitized_text):
 # COMMON PRIVACY PIPELINE
 # --------------------------------------------------
 
-def sanitize_and_verify(text):
+def sanitize_and_verify(text, exclude_names: bool = True):
     """
     Detect, apply policy, mask (REDACT + unresolved WARN), and verify.
 
     Only verified sanitized content (zero remaining REDACT or WARN detections)
     is released; any residual REDACT or WARN blocks fail-closed with HTTP 422.
+    For webpage/text scope (`exclude_names=True`), name categories
+    (first_name, last_name, full_name, person_name) are excluded from redaction
+    and verification blocks without weakening shared OCR behavior.
     """
 
     detections = detect_all_pii(text)
+    if exclude_names:
+        detections = [
+            item for item in detections
+            if item["type"].strip().lower() not in NAME_SCOPE_EXCLUDED_CATEGORIES
+        ]
 
     sanitized_text = redact_pii(text, detections)
 
     verified, remaining_pii = verify_sanitization(sanitized_text)
+    if exclude_names and not verified:
+        remaining_pii = [
+            item for item in remaining_pii
+            if item["type"].strip().lower() not in NAME_SCOPE_EXCLUDED_CATEGORIES
+        ]
+        verified = len(remaining_pii) == 0
 
     if not verified:
         remaining_categories = sorted({
@@ -635,13 +660,19 @@ def ask_page(request: AskRequest):
         # Step 1: Sanitize webpage content.
 
         sanitized_content, content_detections = (
-            sanitize_and_verify(request.content)
+            sanitize_and_verify(
+                request.content,
+                exclude_names=(request.source_type != "ocr"),
+            )
         )
 
         # Step 2: Sanitize the user's question too.
 
         sanitized_question, question_detections = (
-            sanitize_and_verify(request.question)
+            sanitize_and_verify(
+                request.question,
+                exclude_names=(request.source_type != "ocr"),
+            )
         )
 
         # Step 3: Only verified sanitized strings reach Ollama.

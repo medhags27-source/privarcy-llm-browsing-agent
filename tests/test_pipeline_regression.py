@@ -25,7 +25,7 @@ def test_email_input_is_captured_and_redacted_lowercase():
     assert data["sanitized_content"].count("[REDACTED:email]") == 2
 
 
-def test_first_and_last_name_are_redacted():
+def test_first_and_last_name_are_excluded_from_main_capture():
     payload = {
         "content": (
             "Profile\n\n--- Visible Form Fields ---\n"
@@ -37,10 +37,11 @@ def test_first_and_last_name_are_redacted():
     assert response.status_code == 200
     data = response.json()
     assert data["verified"] is True
-    assert "Aarav" not in data["sanitized_content"]
-    assert "Sharma" not in data["sanitized_content"]
-    assert "[REDACTED:first_name]" in data["sanitized_content"]
-    assert "[REDACTED:last_name]" in data["sanitized_content"]
+    assert data["detections"] == []
+    assert "[REDACTED:first_name]" not in data["sanitized_content"]
+    assert "[REDACTED:last_name]" not in data["sanitized_content"]
+    assert "Aarav" in data["sanitized_content"]
+    assert "Sharma" in data["sanitized_content"]
 
 
 def test_phone_and_street_address_are_protected():
@@ -287,12 +288,13 @@ def test_registration_page_email_arrow_copyright_and_country_handling(monkeypatc
     non_copy = "Period: 2022–2026"
     assert any(d["type"] == "date" and non_copy[d["start"]:d["end"]] == "2022–2026" for d in main.detect_all_pii(non_copy))
 
-    # Full /api/capture succeeds (200) and masks all REDACT + WARN fields
+    # Full /api/capture succeeds (200) and masks non-name REDACT + WARN fields while excluding names
     cap_resp = client.post("/api/capture", json={"content": reg_page})
     assert cap_resp.status_code == 200
     san = cap_resp.json()["sanitized_content"]
-    for raw_val in ("Tariq", "Hasan", "thasan99", "hasan@lab.dev", "Germany"):
+    for raw_val in ("thasan99", "hasan@lab.dev", "Germany"):
         assert raw_val not in san
+    assert "Tariq Hasan" in san
     assert "[REDACTED:email]" in san
     assert "[REDACTED:country]" in san
     assert "[REDACTED:password]" in san
@@ -310,4 +312,4 @@ def test_registration_page_email_arrow_copyright_and_country_handling(monkeypatc
     assert len(sent) == 1
     assert "hasan@lab.dev" not in sent[0]["sanitized_page_content"]
     assert "Germany" not in sent[0]["sanitized_page_content"]
-    assert "Tariq" not in sent[0]["sanitized_page_content"]
+    assert "Tariq Hasan" in sent[0]["sanitized_page_content"]

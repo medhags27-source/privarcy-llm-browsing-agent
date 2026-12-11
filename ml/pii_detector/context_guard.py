@@ -267,6 +267,31 @@ _NON_PERSONAL_AGE_CUES = re.compile(
     re.IGNORECASE,
 )
 
+_DOB_LABEL_PREFIX = re.compile(
+    r"\b(?:date\s+of\s+birth|birth\s*date|dob)\s*[:#=-]?\s*$",
+    re.IGNORECASE,
+)
+
+_DOB_HEADER_LINE = re.compile(
+    r"^\s*(?:date\s+of\s+birth|birth\s*date|dob)\s*[:=-]?\s*$",
+    re.IGNORECASE,
+)
+
+_CVV_OR_CARD_CONTEXT = re.compile(
+    r"\b(?:cvv2?|cvc2?|csc|security\s+code|card\s+verification(?:\s+(?:value|code))?|"
+    r"card\s*(?:no\.?|number)|credit\s*card|debit\s*card|payment\s*card|"
+    r"expir(?:y|ation)|valid\s+thru)\b",
+    re.IGNORECASE,
+)
+
+_NON_CVV_NUMERIC_PREFIX = re.compile(
+    r"\b(?:item\s*code|order\s*total|order\s*(?:id|no\.?|number)?|total|subtotal|"
+    r"amount|price|mrp|gst|cgst|sgst|igst|tax|qty|quantity|room|port|step|"
+    r"batch|error(?:\s*code)?|status(?:\s*code)?|pin|zip|otp|age|year)\b"
+    r"[^.\n]{0,20}$",
+    re.IGNORECASE,
+)
+
 
 def _line_bounds(text: str, start: int, end: int) -> tuple[int, int, str]:
     line_start = text.rfind("\n", 0, start)
@@ -426,6 +451,49 @@ def _is_generic_storefront_number(text: str, start: int, end: int) -> bool:
         return False
 
     return bool(_STOREFRONT_NUMBER_CUES.search(line_text))
+
+
+def _is_non_cvv_three_digit_false_positive(text: str, start: int, end: int) -> bool:
+    """Filter arbitrary 3-digit spaCy `cvv` guesses when no CVV or card context exists."""
+    if _is_generic_storefront_number(text, start, end):
+        return True
+
+    line_start, line_end, line_text = _line_bounds(text, start, end)
+    prefix = text[line_start:start]
+    if _NON_CVV_NUMERIC_PREFIX.search(prefix) and not re.search(
+        r"\b(?:cvv2?|cvc2?|csc|security\s+code|card\s+verification)\b",
+        prefix[-40:],
+        re.IGNORECASE,
+    ):
+        return True
+
+    if _CVV_OR_CARD_CONTEXT.search(line_text):
+        return False
+
+    if not prefix.strip() and line_start > 0:
+        prev_line = _previous_nonempty_line(text, line_start)
+        if _CVV_OR_CARD_CONTEXT.search(prev_line):
+            return False
+
+    window = text[max(0, start - 120):min(len(text), end + 120)]
+    if _CVV_OR_CARD_CONTEXT.search(window):
+        return False
+
+    return True
+
+
+def _should_refine_date_to_dob(text: str, start: int, end: int) -> bool:
+    """Refine spaCy `date` to `date_of_birth` only when explicitly labelled as DOB."""
+    line_start, _, _ = _line_bounds(text, start, end)
+    prefix = text[line_start:start]
+    same_clause = re.split(r"[|;\t,]| {3,}", prefix)[-1][-50:]
+    if _DOB_LABEL_PREFIX.search(same_clause):
+        return True
+    if not prefix.strip() and line_start > 0:
+        prev_line = _previous_nonempty_line(text, line_start)
+        if _DOB_HEADER_LINE.match(prev_line):
+            return True
+    return False
 
 
 def _is_product_name_false_positive(text: str, start: int, end: int) -> bool:
@@ -724,6 +792,11 @@ def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
                 continue
             if _is_delivery_date_false_positive(text, start, end):
                 continue
+            if _should_refine_date_to_dob(text, start, end):
+                updated = dict(item)
+                updated["type"] = "date_of_birth"
+                refined.append(updated)
+                continue
             if _should_refine_invoice_date_to_unique_id(text, start, end):
                 updated = dict(item)
                 updated["type"] = "unique_id"
@@ -773,8 +846,12 @@ def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
             if label == "pin" and _is_generic_storefront_number(text, start, end):
                 continue
 
-        elif label in {"customer_id", "employee_id", "account_number", "unique_id", "cvv"}:
+        elif label in {"customer_id", "employee_id", "account_number", "unique_id"}:
             if _is_generic_storefront_number(text, start, end):
+                continue
+
+        elif label == "cvv":
+            if _is_non_cvv_three_digit_false_positive(text, start, end):
                 continue
 
         refined.append(item)

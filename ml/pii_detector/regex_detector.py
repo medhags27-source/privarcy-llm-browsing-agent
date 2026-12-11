@@ -20,21 +20,100 @@ _STACKED_DATE_HEADER = re.compile(
     re.IGNORECASE,
 )
 
+_NON_AADHAAR_ID_PREFIX = re.compile(
+    r"(?:\b(?:order|invoice|inv\.?|receipt|tracking|shipment|waybill|awb|"
+    r"account|acct|routing|aba|iban|card|payment|pm|txn|transaction|utr|ref(?:erence)?)"
+    r"(?:\s*(?:number|no\.?|id|code|#))?\s*[:#=-]?\s*|_)$",
+    re.IGNORECASE,
+)
+
+_CARD_CONTEXT_PREFIX = re.compile(
+    r"\b(?:card\s*(?:no\.?|number)|credit\s*card|debit\s*card|payment\s*card|"
+    r"visa|mastercard|rupay|amex|american\s+express|discover|jcb|unionpay)\b"
+    r"\s*[:#=-]?\s*$",
+    re.IGNORECASE,
+)
+
+_CARD_CONFUSABLE_TRANS = str.maketrans({
+    "l": "1",
+    "I": "1",
+    "|": "1",
+    "O": "0",
+    "o": "0",
+})
+
+
+def _passes_luhn(digits: str) -> bool:
+    """Return True if a numeric string satisfies the standard Luhn checksum."""
+    if not digits.isdigit() or len(digits) < 13 or len(digits) > 19:
+        return False
+    total = 0
+    for idx, ch in enumerate(reversed(digits)):
+        val = int(ch)
+        if idx % 2 == 1:
+            val *= 2
+            if val > 9:
+                val -= 9
+        total += val
+    return total % 10 == 0
+
+
+def _is_valid_card_candidate(text: str, start: int, candidate: str) -> bool:
+    """Validate pure-digit and OCR-confused card candidates without false positives on words."""
+    compact = re.sub(r"[-\s]", "", candidate)
+    has_confusable = any(ch in "lI|Oo" for ch in compact)
+    normalized = compact.translate(_CARD_CONFUSABLE_TRANS)
+    if not normalized.isdigit():
+        return False
+
+    if not has_confusable:
+        # Pure-digit 15/16-digit PANs remain protected; other lengths require Luhn.
+        return len(normalized) in {15, 16} or _passes_luhn(normalized)
+
+    # Reject mixed-letter OCR candidates unless real digits dominate, PAN prefix matches, and Luhn passes.
+    digit_count = sum(ch.isdigit() for ch in compact)
+    has_label = bool(_CARD_CONTEXT_PREFIX.search(text[max(0, start - 40):start]))
+    min_digits = 4 if has_label else 6
+    if digit_count < min_digits or normalized[0] not in {"3", "4", "5", "6"}:
+        return False
+    return _passes_luhn(normalized)
+
 
 PII_PATTERNS = {
     "EMAIL": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
 
-    # Indian mobile numbers
+    # Indian mobile numbers (continuous, 5+5 spaced/hyphenated, or 3-3-4 after +91)
     "PHONE": r"(?<!\d)(?:\+91[-\s]?)?[6-9](?:\d{9}|\d{4}[-\s]\d{5}|\d{2}[-\s]\d{3}[-\s]\d{4})(?!\d)",
 
     # International numbers with an explicit + country code
     "INTERNATIONAL_PHONE": (
         r"(?<!\w)\+(?:[1-9]\d{0,2})[ -]?"
-        r"(?:\(?\d{2,4}\)?[ -]?){1,2}"
+        r"(?:\(?\d{2,4}\)?[ -]?){1,3}"
         r"\d{3,4}(?!\d)"
     ),
 
-    "CREDIT_CARD": r"\b(?:\d{4}[-\s]?){3}\d{4}\b|\b3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}\b",
+    # Pure-digit PANs + guarded OCR-confused 4-4-4-4 / 4-6-5 PANs validated by Luhn
+    "CREDIT_CARD": (
+        r"(?<![A-Za-z0-9])(?:\d{4}[-\s]?){3}\d{4}(?![A-Za-z0-9])"
+        r"|(?<![A-Za-z0-9])3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}(?![A-Za-z0-9])"
+        r"|(?<![A-Za-z0-9])(?:[0-9lI|Oo]{4}[-\s]){3}[0-9lI|Oo]{4}(?![A-Za-z0-9])"
+        r"|(?<![A-Za-z0-9])3[47][0-9lI|Oo]{2}[-\s][0-9lI|Oo]{6}[-\s][0-9lI|Oo]{5}(?![A-Za-z0-9])"
+    ),
+
+    "CVV_CONTEXT": (
+        r"\b(?:card\s+verification\s+(?:value|code)|card\s+security\s+code|"
+        r"security\s+code|cvv2?|cvc2?|csc)\b"
+        r"(?:[ \t]*\([^)]*\))?"
+        r"[ \t]*[:#=-]?[ \t]*(?:\r?\n[ \t]*)?"
+        r"(?P<cvv>(?<!\d)\d{3,4}(?![\d-]))"
+    ),
+
+    "CARD_EXPIRY_CONTEXT": (
+        r"\b(?:card\s+expir(?:y|ation)(?:\s+date)?|expir(?:y|ation)(?:\s+date)?|"
+        r"exp\.?\s*date|valid\s+(?:thru|until)|good\s+thru)\b"
+        r"[ \t]*[:#=-]?[ \t]*(?:\r?\n[ \t]*)?"
+        r"(?P<expiry>(?<!\d)(?:0[1-9]|1[0-2])\s*/\s*(?:\d{2}|\d{4})(?!\d))"
+    ),
 
     "AADHAAR_CONTEXT": (
         r"\b(?:aadhaar|aadhar)\b"
@@ -44,7 +123,11 @@ PII_PATTERNS = {
         r"(?P<number>(?<!\d)\d{4}(?:[\s-]?\d{4}){2}(?!\d))"
     ),
 
-    "AADHAAR": r"\b\d{4}\s\d{4}\s\d{4}\b",
+    # Unlabelled Aadhaar: spaced/hyphenated 4-4-4 or standard continuous [2-9] 12-digit
+    "AADHAAR": (
+        r"(?<!\d)\d{4}(?:\s\d{4}\s\d{4}|-\d{4}-\d{4})(?!\d)"
+        r"|(?<!\d)[2-9]\d{11}(?!\d)"
+    ),
 
     # Labelled invoice, receipt, bill, and order identifiers (never triggers on Date labels)
     "INVOICE_ID_CONTEXT": (
@@ -66,11 +149,13 @@ PII_PATTERNS = {
 
 DETECTION_ORDER = [
     "EMAIL",
-    "PHONE",
-    "INTERNATIONAL_PHONE",
     "CREDIT_CARD",
     "AADHAAR_CONTEXT",
     "AADHAAR",
+    "PHONE",
+    "INTERNATIONAL_PHONE",
+    "CVV_CONTEXT",
+    "CARD_EXPIRY_CONTEXT",
     "INVOICE_ID_CONTEXT",
     "INVOICE_CODE",
 ]
@@ -123,10 +208,41 @@ def detect_pii(text):
 
         for match in re.finditer(pattern, text, re.IGNORECASE):
 
-            if pii_type == "AADHAAR_CONTEXT":
+            if pii_type == "CREDIT_CARD":
+                start = match.start()
+                end = match.end()
+                detected_value = match.group()
+                if not _is_valid_card_candidate(text, start, detected_value):
+                    continue
+                output_type = "CREDIT_CARD"
+            elif pii_type == "CVV_CONTEXT":
+                start = match.start("cvv")
+                end = match.end("cvv")
+                detected_value = match.group("cvv")
+                if re.match(r"^\s*-?\s*digits?\b", text[end:end + 15], re.IGNORECASE):
+                    continue
+                output_type = "CVV"
+            elif pii_type == "CARD_EXPIRY_CONTEXT":
+                start = match.start("expiry")
+                end = match.end("expiry")
+                detected_value = match.group("expiry")
+                line_start = text.rfind("\n", 0, start)
+                line_start = 0 if line_start == -1 else line_start + 1
+                if re.search(r"\b(?:dob|birth)\b", text[line_start:start], re.IGNORECASE):
+                    continue
+                output_type = "CARD_EXPIRY"
+            elif pii_type == "AADHAAR_CONTEXT":
                 start = match.start("number")
                 end = match.end("number")
                 detected_value = match.group("number")
+                output_type = "AADHAAR"
+            elif pii_type == "AADHAAR":
+                start = match.start()
+                end = match.end()
+                detected_value = match.group()
+                prefix = text[max(0, start - 35):start]
+                if _NON_AADHAAR_ID_PREFIX.search(prefix):
+                    continue
                 output_type = "AADHAAR"
             elif pii_type == "INVOICE_ID_CONTEXT":
                 start = match.start("id")
