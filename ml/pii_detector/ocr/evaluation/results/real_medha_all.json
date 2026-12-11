@@ -1,22 +1,22 @@
 {
   "summary": {
     "screenshots": 15,
-    "block_rate_pct": 26.7,
+    "block_rate_pct": 6.7,
     "block_rate_on_clean_pages_pct": 0.0,
     "pii_items": 48,
     "pii_protected_pct": 100.0,
-    "pii_protected_by_redaction_pct": 68.8,
-    "pii_protected_only_by_blocking_pct": 31.2,
-    "pages_released": 11,
+    "pii_protected_by_redaction_pct": 95.8,
+    "pii_protected_only_by_blocking_pct": 4.2,
+    "pages_released": 14,
     "block_reasons": {
-      "WARN_BLOCK": 4
+      "WARN_BLOCK": 1
     },
     "pii_text_protected_pct": 100.0,
     "pii_image_protected_pct": 100.0,
     "surviving_in_text": 0,
     "surviving_in_image": 0,
     "masked_uncertain_segments": 4,
-    "false_pii_redactions": 1,
+    "false_pii_redactions": 3,
     "errors": 0,
     "by_type": {
       "ADDRESS": {
@@ -65,12 +65,12 @@
       "split": "dev",
       "condition": "normal",
       "n_pii": 5,
-      "blocked": true,
-      "block_reason": "WARN_BLOCK: WARN: contextual review required for categories: company_name",
-      "n_masked": 0,
+      "blocked": false,
+      "block_reason": null,
+      "n_masked": 5,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 7.31,
+      "seconds": 21.24,
       "error": null
     },
     {
@@ -83,7 +83,7 @@
       "n_masked": 5,
       "n_masked_uncertain": 0,
       "n_false_redactions": 1,
-      "seconds": 0.17,
+      "seconds": 0.19,
       "error": null
     },
     {
@@ -96,7 +96,7 @@
       "n_masked": 1,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 0.23,
+      "seconds": 0.28,
       "error": null
     },
     {
@@ -104,12 +104,12 @@
       "split": "dev",
       "condition": "small",
       "n_pii": 4,
-      "blocked": true,
-      "block_reason": "WARN_BLOCK: WARN: contextual review required for categories: date",
-      "n_masked": 0,
+      "blocked": false,
+      "block_reason": null,
+      "n_masked": 4,
       "n_masked_uncertain": 0,
-      "n_false_redactions": 0,
-      "seconds": 0.09,
+      "n_false_redactions": 1,
+      "seconds": 3.54,
       "error": null
     },
     {
@@ -135,7 +135,7 @@
       "n_masked": 0,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 0.12,
+      "seconds": 0.13,
       "error": null
     },
     {
@@ -148,7 +148,7 @@
       "n_masked": 5,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 0.28,
+      "seconds": 0.22,
       "error": null
     },
     {
@@ -161,7 +161,7 @@
       "n_masked": 4,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 0.12,
+      "seconds": 0.1,
       "error": null
     },
     {
@@ -174,7 +174,7 @@
       "n_masked": 2,
       "n_masked_uncertain": 1,
       "n_false_redactions": 0,
-      "seconds": 0.25,
+      "seconds": 0.24,
       "error": null
     },
     {
@@ -182,12 +182,12 @@
       "split": "test",
       "condition": "lowcontrast",
       "n_pii": 4,
-      "blocked": true,
-      "block_reason": "WARN_BLOCK: WARN: contextual review required for categories: date",
-      "n_masked": 0,
+      "blocked": false,
+      "block_reason": null,
+      "n_masked": 4,
       "n_masked_uncertain": 0,
-      "n_false_redactions": 0,
-      "seconds": 0.03,
+      "n_false_redactions": 1,
+      "seconds": 14.62,
       "error": null
     },
     {
@@ -200,7 +200,7 @@
       "n_masked": 2,
       "n_masked_uncertain": 2,
       "n_false_redactions": 0,
-      "seconds": 0.25,
+      "seconds": 0.26,
       "error": null
     },
     {
@@ -213,7 +213,7 @@
       "n_masked": 0,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 0.15,
+      "seconds": 0.14,
       "error": null
     },
     {
@@ -226,7 +226,7 @@
       "n_masked": 5,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 0.2,
+      "seconds": 0.16,
       "error": null
     },
     {
@@ -239,7 +239,7 @@
       "n_masked": 4,
       "n_masked_uncertain": 0,
       "n_false_redactions": 0,
-      "seconds": 0.2,
+      "seconds": 0.15,
       "error": null
     },
     {
@@ -252,7 +252,7 @@
       "n_masked": 2,
       "n_masked_uncertain": 1,
       "n_false_redactions": 0,
-      "seconds": 0.26,
+      "seconds": 0.29,
       "error": null
     }
   ],
@@ -267,7 +267,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_01_checkout_normal.png",
@@ -279,7 +279,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_01_checkout_normal.png",
@@ -291,7 +291,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_01_checkout_normal.png",
@@ -303,7 +303,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_01_checkout_normal.png",
@@ -315,7 +315,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_02_profile_dark.png",
@@ -411,7 +411,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_04_invoice_small.png",
@@ -423,7 +423,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_04_invoice_small.png",
@@ -435,7 +435,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_04_invoice_small.png",
@@ -447,7 +447,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_05_article_lowcontrast.png",
@@ -627,7 +627,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_10_invoice_lowcontrast.png",
@@ -639,7 +639,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_10_invoice_lowcontrast.png",
@@ -651,7 +651,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_10_invoice_lowcontrast.png",
@@ -663,7 +663,7 @@
       "text_protected": true,
       "image_protected": true,
       "protected": true,
-      "protected_via": "block"
+      "protected_via": "redaction"
     },
     {
       "file": "shot_11_article_normal.png",

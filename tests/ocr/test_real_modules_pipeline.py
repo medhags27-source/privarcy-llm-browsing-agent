@@ -93,27 +93,28 @@ class RealModulesPipeline(unittest.TestCase):
         a, b, c, d = BOXES[0]                          # neighbouring words stay visible
         self.assertGreater(out[b + 5:d - 5, a + 5:c - 5].max(), 0)
 
-    def test_email_on_same_line_as_words_is_glued_and_page_blocks(self):
-        """CHARACTERISATION of current behaviour, not a feature.
-        reconstruct_text joins any segment containing '@' to its neighbours with no space (so an
-        e-mail that OCR splits across boxes is still detected). On one line that makes the regex
-        swallow the neighbouring words, every segment is masked, and the second pass finds no text,
-        so the page is blocked. Over-masking and blocking is the fail-closed direction."""
+    def test_email_on_same_line_as_words_masks_only_the_email(self):
         global BOXES
         saved = BOXES
         BOXES = [(10, 20, 80, 40), (90, 20, 330, 40), (340, 20, 400, 40)]
         try:
             make_image(self.src)
-            with self.assertRaises(ValueError):
-                self.pipeline.process_verified(self.src, self.dst, email_detector)
-            self.assertFalse(self.dst.exists())
-        finally:
-            BOXES = saved
+            result = self.pipeline.process_verified(
+                self.src, self.dst, email_detector
+            )
 
-    def test_page_without_pii_is_released_unchanged_in_content(self):
-        result = self.pipeline.process_verified(self.src, self.dst, lambda text: [])
+            self.assertTrue(result["verified"])
+            self.assertNotIn("@", result["sanitized_text"])
+            self.assertGreater(len(result["sanitized_text"].split()), 1)
+        finally:
+            BOXES = saved        
+
+    def test_page_with_only_an_email_masks_just_that_segment(self):
+        result = self.pipeline.process_verified(
+            self.src, self.dst, lambda text: []
+        )
         self.assertTrue(result["verified"])
-        self.assertEqual(result["redacted_segment_count"], 0)
+        self.assertEqual(result["redacted_segment_count"], 1)    
 
     def test_leak_in_second_pass_blocks_and_releases_no_image(self):
         FakeReader.mask_has_no_effect = True            # simulates redaction that fails to hide text

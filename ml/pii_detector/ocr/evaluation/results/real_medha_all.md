@@ -3,20 +3,20 @@
 | Metric | Value |
 |---|---|
 | screenshots | 15 |
-| pages_released | 11 |
-| block_rate_pct | 26.7 |
+| pages_released | 14 |
+| block_rate_pct | 6.7 |
 | block_rate_on_clean_pages_pct | 0.0 |
-| block_reasons | {'WARN_BLOCK': 4} |
+| block_reasons | {'WARN_BLOCK': 1} |
 | pii_items | 48 |
-| pii_protected_by_redaction_pct | 68.8 |
-| pii_protected_only_by_blocking_pct | 31.2 |
+| pii_protected_by_redaction_pct | 95.8 |
+| pii_protected_only_by_blocking_pct | 4.2 |
 | pii_protected_pct | 100.0 |
 | pii_text_protected_pct | 100.0 |
 | pii_image_protected_pct | 100.0 |
 | surviving_in_text | 0 |
 | surviving_in_image | 0 |
 | masked_uncertain_segments | 4 |
-| false_pii_redactions | 1 |
+| false_pii_redactions | 3 |
 | errors | 0 |
 
 ## By PII type
