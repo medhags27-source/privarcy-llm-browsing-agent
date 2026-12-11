@@ -1,9 +1,10 @@
 ﻿
 from pathlib import Path
 import re
+from typing import Literal
 
 import spacy
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from ml.pii_detector.regex_detector import detect_pii
@@ -14,10 +15,13 @@ from backend.pii_policy import (
     REDACT,
     WARN,
     IGNORE,
-    get_pii_action
+    get_pii_action,
+    requires_masking,
 )
 
 from backend.llm_client import ask_ollama
+from ocr.ocr_engine import ImageValidationError
+from ocr.verification import run_ocr_redaction_pipeline
 
 
 # --------------------------------------------------
@@ -46,6 +50,7 @@ class PageRequest(BaseModel):
 class AskRequest(BaseModel):
     content: str = Field(min_length=1, max_length=1_000_000)
     question: str = Field(min_length=1, max_length=10_000)
+    source_type: Literal["webpage", "ocr"] = "webpage"
 
 
 # --------------------------------------------------
@@ -67,6 +72,10 @@ NAVIGATION_LABELS = {
     "back →",
     "← previous",
     "next →",
+    "←",
+    "→",
+    "‹",
+    "›",
 }
 
 REDACTED_PLACEHOLDER_PATTERN = re.compile(r"\[REDACTED:[A-Za-z0-9_]+\]")
@@ -104,7 +113,8 @@ _DATA_UNIT_CUES = re.compile(
 
 _PAYMENT_BRAND_CUES = re.compile(
     r"\b(?:payment|pay\s+with|card|credit|debit|checkout|billing|"
-    r"accepted|method|cvv|expiry)\b",
+    r"accepted|method|cvv|expiry|compliance|dispute)\b|"
+    r"\b\d{4}[-\s]?\d{4,6}[-\s]?\d{4,5}\b",
     re.IGNORECASE,
 )
 
@@ -199,6 +209,10 @@ def is_degenerate_spacy_false_positive(text, detection):
     label = detection["type"].strip().lower()
     span_text = text[start:end].strip()
 
+    # Pure punctuation/arrow symbols without alphanumeric characters are never PII entities.
+    if not span_text or not re.search(r"[A-Za-z0-9]", span_text, flags=re.UNICODE):
+        return True
+
     if label in {"api_key", "http_cookie"}:
         if len(span_text) < 4 or not re.search(r"[A-Za-z0-9]", span_text):
             return True
@@ -218,9 +232,9 @@ def is_degenerate_spacy_false_positive(text, detection):
             return True
 
     if (
-        label in {"city", "state", "country"}
+        label in {"city", "state", "country", "county"}
         and span_text.lower()
-        in {"mastercard", "visa", "rupay", "amex", "american express", "paypal"}
+        in {"mastercard", "visa", "rupay", "amex", "american express", "paypal", "jcb", "unionpay"}
     ):
         line_start = text.rfind("\n", 0, start)
         line_start = 0 if line_start == -1 else line_start + 1
@@ -229,7 +243,7 @@ def is_degenerate_spacy_false_positive(text, detection):
         line_text = text[line_start:line_end]
 
         if re.search(
-            r"\b(?:city|state|country|address|live\s+in|shipping\s+to)\b",
+            r"\b(?:city|state|country|county|address|live\s+in|shipping\s+to)\b",
             line_text,
             re.IGNORECASE,
         ):
@@ -379,6 +393,30 @@ def detect_all_pii(text):
         spacy_detections
     )
 
+    # Protect authoritative regex PII spans (cards, emails, phones, Aadhaar) from
+    # being overwritten by overlapping spaCy misclassifications (e.g. 'Mastercard 5555' -> county,
+    # 'hasan@lab.dev' -> url).
+    authoritative_ranges = [
+        (d["start"], d["end"], d["type"])
+        for d in detections
+        if d["type"] in {
+            "credit_debit_card",
+            "email",
+            "phone_number",
+            "aadhaar",
+        }
+    ]
+    if authoritative_ranges:
+        kept_spacy = [
+            item for item in kept_spacy
+            if not any(
+                item["type"] != auth_type
+                and item["start"] < a_end
+                and item["end"] > a_start
+                for a_start, a_end, auth_type in authoritative_ranges
+            )
+        ]
+
     detections.extend(kept_spacy)
 
     # 5. MERGE REGEX + FILTERED SPACY
@@ -432,7 +470,7 @@ def redact_pii(text, detections):
 
     redaction_items = [
         item for item in detections
-        if get_pii_action(item["type"]) == REDACT
+        if requires_masking(item["type"])
     ]
 
     # Validate all redaction spans.
@@ -496,67 +534,52 @@ def verify_sanitization(sanitized_text):
 
 def sanitize_and_verify(text):
     """
-    Detect, apply policy, redact and verify.
+    Detect, apply policy, mask (REDACT + unresolved WARN), and verify.
 
-    No content is approved if a WARN label remains
-    or verification fails.
+    Only verified sanitized content (zero remaining REDACT or WARN detections)
+    is released; any residual REDACT or WARN blocks fail-closed with HTTP 422.
     """
 
     detections = detect_all_pii(text)
 
-    # WARN requires contextual review.
-
-    warning_items = [
-        item for item in detections
-        if get_pii_action(item["type"]) == WARN
-    ]
-
-    if warning_items:
-        warning_categories = sorted({
-            item["type"] for item in warning_items
-        })
-        redacted_categories = sorted({
-            item["type"]
-            for item in detections
-            if get_pii_action(item["type"]) == REDACT
-        })
-
-        warning_details = build_warning_details(
-            text,
-            warning_items
-        )
-
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "message": (
-                    "Content blocked. "
-                    "Contextual review is required."
-                ),
-                "warning_categories": warning_categories,
-                "warning_detections": warning_details,
-                "redacted_categories": redacted_categories,
-            }
-        )
-
     sanitized_text = redact_pii(text, detections)
 
-    verified, remaining_pii = verify_sanitization(
-        sanitized_text
-    )
+    verified, remaining_pii = verify_sanitization(sanitized_text)
 
     if not verified:
         remaining_categories = sorted({
             f"{item['type']} ({item['source']})"
             for item in remaining_pii
         })
+        remaining_warn_items = [
+            item for item in remaining_pii
+            if get_pii_action(item["type"]) == WARN
+        ]
+
+        detail = {
+            "message": "Verification failed. Content blocked.",
+            "remaining_categories": remaining_categories,
+        }
+        if remaining_warn_items:
+            detail["message"] = (
+                "Content blocked. Unmasked WARN-category PII remained after verification."
+            )
+            detail["warning_categories"] = sorted({
+                item["type"] for item in remaining_warn_items
+            })
+            detail["warning_detections"] = build_warning_details(
+                sanitized_text,
+                remaining_warn_items,
+            )
+            detail["redacted_categories"] = sorted({
+                item["type"]
+                for item in detections
+                if get_pii_action(item["type"]) == REDACT
+            })
 
         raise HTTPException(
             status_code=422,
-            detail={
-                "message": "Verification failed. Content blocked.",
-                "remaining_categories": remaining_categories
-            }
+            detail=detail,
         )
 
     return sanitized_text, detections
@@ -635,6 +658,7 @@ def ask_page(request: AskRequest):
             "sanitized_question": sanitized_question,
             "content_detections": len(content_detections),
             "question_detections": len(question_detections),
+            "content_source": request.source_type,
             "llm_provider": "ollama",
             "llm_model": "qwen3:4b"
         }
@@ -646,4 +670,86 @@ def ask_page(request: AskRequest):
         raise HTTPException(
             status_code=500,
             detail="LLM processing failed. Content was blocked."
+        )
+
+
+# --------------------------------------------------
+# OCR REDACTION ROUTE
+# --------------------------------------------------
+
+_OCR_BLOCK_MESSAGES = {
+    "Needs Review": "OCR content blocked. Contextual review is required.",
+    "Blocked": "OCR content blocked. Sensitive PII region could not be mapped safely.",
+    "Partial": "OCR verification incomplete. Confidence threshold not met.",
+    "Not Verified": "OCR verification failed. Content was blocked.",
+}
+
+
+@app.post("/api/ocr/redact")
+def redact_ocr_image(file: UploadFile = File(...)):
+    try:
+        image_bytes = file.file.read()
+        result = run_ocr_redaction_pipeline(
+            image_bytes=image_bytes,
+            filename=file.filename,
+            content_type=file.content_type,
+            detect_fn=detect_all_pii,
+            redact_fn=redact_pii,
+            verify_fn=verify_sanitization,
+        )
+
+        if not (result["verified"] and result["llm_allowed"]):
+            status_label = result["verification_status"]
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": _OCR_BLOCK_MESSAGES.get(
+                        status_label,
+                        "OCR content blocked by privacy policy.",
+                    ),
+                    "verification_status": status_label,
+                    "verified": False,
+                    "llm_allowed": False,
+                    "warning_categories": result["warning_categories"],
+                    "redacted_categories": result["redacted_categories"],
+                    "residual_redact_categories": result["residual_redact_categories"],
+                    "residual_warn_categories": result["residual_warn_categories"],
+                    "masked_box_count": result["masked_box_count"],
+                    "pixel_verification_passed": result["pixel_verification_passed"],
+                    "reasons": result["reasons"],
+                    "detector_name": result["detector_name"],
+                },
+            )
+
+        return {
+            "status": "success",
+            "verification_status": result["verification_status"],
+            "verified": True,
+            "llm_allowed": True,
+            "redacted_image_base64": result["redacted_image_base64"],
+            "redacted_image_mime": result["redacted_image_mime"],
+            "sanitized_text": result["sanitized_text"],
+            "detections": result["detections"],
+            "warning_categories": result["warning_categories"],
+            "redacted_categories": result["redacted_categories"],
+            "residual_redact_categories": result["residual_redact_categories"],
+            "residual_warn_categories": result["residual_warn_categories"],
+            "masked_box_count": result["masked_box_count"],
+            "pixel_verification_passed": result["pixel_verification_passed"],
+            "reasons": result["reasons"],
+            "detector_name": result["detector_name"],
+            "first_pass_segment_count": result["first_pass_segment_count"],
+            "second_pass_segment_count": result["second_pass_segment_count"],
+        }
+
+    except ImageValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="OCR processing failed. Image was blocked.",
         )

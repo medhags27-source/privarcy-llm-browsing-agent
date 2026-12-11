@@ -120,14 +120,20 @@ def test_java_programming_context_not_flagged_as_city():
 def test_genuine_city_in_address_still_protected_and_blocks():
     text = "Shipping address:\nStreet: 12 Main Road\nCity: Java"
     response = client.post("/api/capture", json={"content": text})
-    assert response.status_code == 422
-    detail = response.json()["detail"]
-    assert "city" in detail["warning_categories"]
+    assert response.status_code == 200
+    body = response.json()
+    assert body["verified"] is True
+    assert "Java" not in body["sanitized_content"]
+    assert "[REDACTED:city]" in body["sanitized_content"]
 
     text_bengaluru = "Address: 24 MG Road, Bengaluru, Karnataka 560001"
     response_blr = client.post("/api/capture", json={"content": text_bengaluru})
-    assert response_blr.status_code == 422
-    assert "city" in response_blr.json()["detail"]["warning_categories"]
+    assert response_blr.status_code == 200
+    body_blr = response_blr.json()
+    assert body_blr["verified"] is True
+    assert "Bengaluru" not in body_blr["sanitized_content"]
+    assert "[REDACTED:city]" in body_blr["sanitized_content"]
+    assert "560001" not in body_blr["sanitized_content"]
 
 
 def test_navigation_back_filtered_but_genuine_company_not_ignored(monkeypatch):
@@ -180,17 +186,20 @@ def test_unknown_pii_label_defaults_to_redact():
 
 def test_warn_and_verification_failure_block_ask_endpoint(monkeypatch):
     llm_calls = []
-    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw) or "Sanitized answer")
 
-    # WARN blocks /api/ask
+    # Genuine city WARN in webpage content gets masked before reaching /api/ask
     response_warn = client.post(
         "/api/ask",
-        json={"content": "City: Java", "question": "What city is listed?"},
+        json={"content": "City: Java", "question": "What field is listed?"},
     )
-    assert response_warn.status_code == 422
-    assert llm_calls == []
+    assert response_warn.status_code == 200
+    assert len(llm_calls) == 1
+    assert "Java" not in llm_calls[0]["sanitized_page_content"]
+    assert "[REDACTED:city]" in llm_calls[0]["sanitized_page_content"]
 
-    # Verification failure blocks /api/ask
+    # Verification failure (residual PII/WARN after masking) still blocks /api/ask with 422
+    llm_calls.clear()
     calls = {"n": 0}
 
     def fail_on_verify(text):
@@ -249,3 +258,56 @@ def test_ask_endpoint_sends_only_sanitized_content_and_question(monkeypatch):
     assert "[REDACTED:cvv]" in outbound["sanitized_page_content"]
     assert "abc@gmail.com" not in outbound["question"]
     assert "[REDACTED:email]" in outbound["question"]
+
+
+def test_registration_page_email_arrow_copyright_and_country_handling(monkeypatch):
+    # 1. hasan@lab.dev must classify as email (REDACT), never url (WARN);
+    #    bare arrows must not become company_name; copyright ranges must not become date;
+    #    explicit 'Name: Tariq Hasan' must redact both tokens cleanly so post-redaction verification passes.
+    reg_page = (
+        "←\nBack\nRegistration\n\n"
+        "--- Visible Form Fields ---\n"
+        "Name: Tariq Hasan\n"
+        "Username: thasan99\n"
+        "Email: hasan@lab.dev\n"
+        "Password: [REDACTED:password]\n"
+        "PIN: [REDACTED:pin]\n"
+        "Country: Germany\n"
+        "© 2022–2026"
+    )
+    dets = main.detect_all_pii(reg_page)
+    by_span = {(reg_page[d["start"]:d["end"]], d["type"]) for d in dets}
+    assert ("hasan@lab.dev", "email") in by_span
+    assert not any(reg_page[d["start"]:d["end"]] == "hasan@lab.dev" and d["type"] == "url" for d in dets)
+    assert not any(reg_page[d["start"]:d["end"]] == "←" for d in dets)
+    assert not any(reg_page[d["start"]:d["end"]] == "2022–2026" and d["type"] == "date" for d in dets)
+    assert ("Germany", "country") in by_span
+
+    # Non-copyright year range remains date (WARN) and gets masked cleanly
+    non_copy = "Period: 2022–2026"
+    assert any(d["type"] == "date" and non_copy[d["start"]:d["end"]] == "2022–2026" for d in main.detect_all_pii(non_copy))
+
+    # Full /api/capture succeeds (200) and masks all REDACT + WARN fields
+    cap_resp = client.post("/api/capture", json={"content": reg_page})
+    assert cap_resp.status_code == 200
+    san = cap_resp.json()["sanitized_content"]
+    for raw_val in ("Tariq", "Hasan", "thasan99", "hasan@lab.dev", "Germany"):
+        assert raw_val not in san
+    assert "[REDACTED:email]" in san
+    assert "[REDACTED:country]" in san
+    assert "[REDACTED:password]" in san
+    assert "[REDACTED:pin]" in san
+    assert "© 2022–2026" in san
+
+    # /api/ask forwards only sanitized placeholders and preserves fail-closed verification
+    sent = []
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: sent.append(kw) or "Sanitized reply")
+    ask_resp = client.post(
+        "/api/ask",
+        json={"content": reg_page, "question": "Which fields were submitted?"},
+    )
+    assert ask_resp.status_code == 200
+    assert len(sent) == 1
+    assert "hasan@lab.dev" not in sent[0]["sanitized_page_content"]
+    assert "Germany" not in sent[0]["sanitized_page_content"]
+    assert "Tariq" not in sent[0]["sanitized_page_content"]

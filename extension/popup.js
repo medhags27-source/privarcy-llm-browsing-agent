@@ -103,7 +103,7 @@ function extractSafePageContent(rootDocument = document, options = {}) {
       "ADDRESS", "ARTICLE", "ASIDE", "BLOCKQUOTE", "DD", "DIV", "DL", "DT",
       "FIELDSET", "FIGCAPTION", "FIGURE", "FOOTER", "FORM", "H1", "H2", "H3",
       "H4", "H5", "H6", "HEADER", "HR", "LI", "MAIN", "NAV", "OL", "P", "PRE",
-      "SECTION", "TABLE", "TR", "UL"
+      "SECTION", "TABLE", "TD", "TH", "TR", "UL"
     ]);
 
     const chunks = [];
@@ -144,6 +144,7 @@ function extractSafePageContent(rootDocument = document, options = {}) {
           disp === "grid" ||
           disp === "table" ||
           disp === "table-row" ||
+          disp === "table-cell" ||
           disp === "list-item"
         );
       }
@@ -717,17 +718,39 @@ function verifySanitizedResponse(data, localDetections = [], coverage = null) {
   return { ok: true };
 }
 
-function buildAskPayload(verifiedSanitizedContent, question) {
+function buildAskPayload(verifiedSanitizedContent, question, sourceType = null) {
   if (typeof verifiedSanitizedContent !== "string" || !verifiedSanitizedContent.trim()) {
-    throw new Error("Webpage must be scanned and verified before asking the LLM.");
+    throw new Error("Content must be scanned and verified before asking the LLM.");
   }
   if (typeof question !== "string" || !question.trim()) {
     throw new Error("Please enter a question.");
   }
-  return {
+  const payload = {
     content: verifiedSanitizedContent,
     question: question.trim()
   };
+  if (sourceType === "ocr") {
+    payload.source_type = "ocr";
+  }
+  return payload;
+}
+
+function verifyOcrRedactResponse(data) {
+  if (
+    !data ||
+    data.verified !== true ||
+    data.llm_allowed !== true ||
+    data.verification_status !== "Verified" ||
+    typeof data.sanitized_text !== "string" ||
+    typeof data.redacted_image_base64 !== "string" ||
+    !data.redacted_image_base64
+  ) {
+    return {
+      ok: false,
+      reason: "OCR verification did not pass."
+    };
+  }
+  return { ok: true };
 }
 
 function showListMessage(listEl, message) {
@@ -862,7 +885,24 @@ if (typeof document !== "undefined") {
   const askStatus = document.getElementById("askStatus");
   const llmAnswer = document.getElementById("llmAnswer");
 
+  const ocrFileInput = document.getElementById("ocrFileInput");
+  const ocrUploadButton = document.getElementById("ocrUploadButton");
+  const ocrScreenshotButton = document.getElementById("ocrScreenshotButton");
+  const ocrStatus = document.getElementById("ocrStatus");
+  const ocrPreviewContainer = document.getElementById("ocrPreviewContainer");
+  const ocrRedactedPreview = document.getElementById("ocrRedactedPreview");
+
   let verifiedSanitizedContent = null;
+  let verifiedSourceType = "webpage";
+
+  const clearOcrPreview = () => {
+    if (ocrPreviewContainer) {
+      ocrPreviewContainer.hidden = true;
+    }
+    if (ocrRedactedPreview) {
+      ocrRedactedPreview.removeAttribute("src");
+    }
+  };
 
   const setBadge = (el, text, stateClass) => {
     if (!el) return;
@@ -876,6 +916,8 @@ if (typeof document !== "undefined") {
   if (scanButton) {
     scanButton.addEventListener("click", async () => {
       verifiedSanitizedContent = null;
+      verifiedSourceType = "webpage";
+      clearOcrPreview();
       if (askButton) {
         askButton.disabled = true;
       }
@@ -1042,12 +1084,144 @@ if (typeof document !== "undefined") {
     });
   }
 
+  const runOcrUpload = async (fileOrBlob, filename) => {
+    verifiedSanitizedContent = null;
+    verifiedSourceType = "ocr";
+    clearOcrPreview();
+    if (askButton) {
+      askButton.disabled = true;
+    }
+    if (askStatus) {
+      askStatus.textContent = "Redact and verify the image first.";
+    }
+    if (llmAnswer) {
+      llmAnswer.textContent = "LLM response will appear here.";
+    }
+
+    try {
+      if (ocrUploadButton) ocrUploadButton.disabled = true;
+      if (ocrScreenshotButton) ocrScreenshotButton.disabled = true;
+      if (scanButton) scanButton.disabled = true;
+      if (ocrStatus) ocrStatus.textContent = "Running backend OCR, masking, and verification...";
+      setBadge(captureCoverage, "OCR Image", null);
+      localProtectionCount.textContent = "0";
+      backendDetectionCount.textContent = "—";
+      setBadge(verificationStatus, "Checking...", null);
+      capturedFieldList.replaceChildren();
+      showListMessage(capturedFieldList, "OCR image scan mode (no DOM form fields captured).");
+      localProtectionList.replaceChildren();
+      showListMessage(localProtectionList, "Server-side visual masking active.");
+      detectionList.replaceChildren();
+      sanitizedContent.textContent = "Processing image...";
+
+      const formData = new FormData();
+      formData.append("file", fileOrBlob, filename || "screenshot.png");
+
+      const response = await fetch("http://127.0.0.1:8001/api/ocr/redact", {
+        method: "POST",
+        body: formData
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        const detail = data.detail;
+        if (detail && typeof detail === "object") {
+          showWarningDetails(detectionList, detail);
+          (detail.reasons || []).forEach((reason) => showListMessage(detectionList, reason));
+          backendDetectionCount.textContent = String(
+            (detail.warning_categories?.length || 0) + (detail.redacted_categories?.length || 0)
+          );
+          setBadge(verificationStatus, detail.verification_status || "Not verified", "blocked");
+          if (ocrStatus) ocrStatus.textContent = detail.message || "OCR content blocked by privacy policy.";
+          sanitizedContent.textContent = "OCR content blocked. Review or verification failure prevents LLM access.";
+          if (askStatus) askStatus.textContent = "Blocked: cannot ask LLM while image is unverified.";
+          return;
+        }
+        throw new Error(typeof detail === "string" ? detail : `Backend returned HTTP ${response.status}`);
+      }
+
+      const ocrCheck = verifyOcrRedactResponse(data);
+      if (!ocrCheck.ok) {
+        throw new Error(ocrCheck.reason);
+      }
+
+      if (ocrRedactedPreview && ocrPreviewContainer) {
+        ocrRedactedPreview.src = `data:${data.redacted_image_mime || "image/png"};base64,${data.redacted_image_base64}`;
+        ocrPreviewContainer.hidden = false;
+      }
+
+      const detections = data.detections || [];
+      backendDetectionCount.textContent = String(detections.length);
+      setBadge(captureCoverage, "Complete (OCR image)", "verified");
+      setBadge(verificationStatus, data.verification_status || "Verified", "verified");
+
+      detectionList.replaceChildren();
+      if (detections.length === 0) {
+        showListMessage(detectionList, "No PII detected in image.");
+      } else {
+        detections.forEach((item) => addBackendDetection(detectionList, item));
+      }
+
+      verifiedSanitizedContent = data.sanitized_text;
+      verifiedSourceType = "ocr";
+      sanitizedContent.textContent = verifiedSanitizedContent || "(No readable text remained)";
+      if (ocrStatus) {
+        ocrStatus.textContent = `Verified (${data.masked_box_count ?? 0} masked region(s); second-pass OCR passed).`;
+      }
+      if (askButton) {
+        askButton.disabled = !verifiedSanitizedContent.trim();
+      }
+      if (askStatus) {
+        askStatus.textContent = "Ready to ask local LLM using verified sanitized OCR text.";
+      }
+    } catch (error) {
+      verifiedSanitizedContent = null;
+      clearOcrPreview();
+      if (ocrStatus) ocrStatus.textContent = `Error: ${error.message}`;
+      setBadge(verificationStatus, "Not verified", "blocked");
+      sanitizedContent.textContent = "OCR image could not be verified. Content remains blocked.";
+      if (askStatus) askStatus.textContent = "Blocked: OCR verification failed.";
+    } finally {
+      if (ocrUploadButton) ocrUploadButton.disabled = false;
+      if (ocrScreenshotButton) ocrScreenshotButton.disabled = false;
+      if (scanButton) scanButton.disabled = false;
+    }
+  };
+
+  if (ocrUploadButton) {
+    ocrUploadButton.addEventListener("click", async () => {
+      const file = ocrFileInput?.files?.[0];
+      if (!file) {
+        if (ocrStatus) ocrStatus.textContent = "Please select an image file first.";
+        return;
+      }
+      await runOcrUpload(file, file.name);
+    });
+  }
+
+  if (ocrScreenshotButton) {
+    ocrScreenshotButton.addEventListener("click", async () => {
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (!tab || tab.windowId === undefined) {
+          throw new Error("Could not access the active browser tab.");
+        }
+        const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+        const blob = await (await fetch(dataUrl)).blob();
+        await runOcrUpload(blob, "tab_screenshot.png");
+      } catch (error) {
+        if (ocrStatus) ocrStatus.textContent = `Screenshot error: ${error.message}`;
+      }
+    });
+  }
+
   if (askButton) {
     askButton.addEventListener("click", async () => {
       try {
         const payload = buildAskPayload(
           verifiedSanitizedContent,
-          questionInput?.value || ""
+          questionInput?.value || "",
+          verifiedSourceType
         );
 
         askButton.disabled = true;
@@ -1109,6 +1283,7 @@ if (typeof module !== "undefined" && module.exports) {
     extractSafePageContent,
     mergeFrameCaptures,
     verifySanitizedResponse,
+    verifyOcrRedactResponse,
     buildAskPayload
   };
 }

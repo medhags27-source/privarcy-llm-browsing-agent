@@ -109,14 +109,19 @@ console.log(JSON.stringify(capture));
     assert "Australia" not in capture["content"]
     assert "United Kingdom" not in capture["content"]
 
-    # Backend must WARN only on selected Germany, never unselected options
+    # Backend masks only selected Germany (country WARN -> [REDACTED:country]), never unselected options
     resp = client.post("/api/capture", json={"content": capture["content"]})
-    assert resp.status_code == 422
-    detail = resp.json()["detail"]
-    warn_texts = {w["text"] for w in detail["warning_detections"]}
-    assert warn_texts == {"Germany"}
-    assert "Australia" not in warn_texts
-    assert "United Kingdom" not in warn_texts
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["verified"] is True
+    assert "[REDACTED:country]" in body["sanitized_content"]
+    assert "Germany" not in body["sanitized_content"]
+    assert "Australia" not in body["sanitized_content"]
+    assert "United Kingdom" not in body["sanitized_content"]
+    assert any(
+        d["type"] == "country" and capture["content"][d["start"]:d["end"]] == "Germany"
+        for d in body["detections"]
+    )
 
 
 def test_unselected_placeholder_country_option_does_not_leak_static_list():
@@ -163,8 +168,12 @@ def test_generic_age_numbers_pass_while_personal_age_blocks():
 
     personal_age = "Patient Profile\nAge: 34"
     resp_warn = client.post("/api/capture", json={"content": personal_age})
-    assert resp_warn.status_code == 422
-    assert "age" in resp_warn.json()["detail"]["warning_categories"]
+    assert resp_warn.status_code == 200
+    body_age = resp_warn.json()
+    assert body_age["verified"] is True
+    assert "[REDACTED:age]" in body_age["sanitized_content"]
+    assert "34" not in body_age["sanitized_content"]
+    assert any(d["type"] == "age" for d in body_age["detections"])
 
 
 def test_cross_origin_payment_iframe_reported_as_partial_with_origin():
@@ -232,5 +241,118 @@ def test_shopping_and_programming_questions_succeed_when_sanitized(monkeypatch):
 
 def test_generic_date_still_warns_while_card_expiry_is_locally_protected():
     resp_date = client.post("/api/capture", json={"content": "Meeting date: 12/30"})
-    assert resp_date.status_code == 422
-    assert "date" in resp_date.json()["detail"]["warning_categories"]
+    assert resp_date.status_code == 200
+    body = resp_date.json()
+    assert body["verified"] is True
+    assert "[REDACTED:date]" in body["sanitized_content"]
+    assert "12/30" not in body["sanitized_content"]
+    assert any(d["type"] == "date" for d in body["detections"])
+
+
+def test_stripe_card_numbers_not_masked_as_county_or_date_and_redacted():
+    # Card numbers adjacent to network names (including 15-digit Amex) must stay REDACT credit_debit_card,
+    # never swallowed into county or date by partial spaCy overlaps.
+    samples = [
+        ("Mastercard 5555 5555 5555 4444", "5555 5555 5555 4444"),
+        ("JCB 3566 0020 2036 0505", "3566 0020 2036 0505"),
+        ("American Express 3714 496353 98431", "3714 496353 98431"),
+    ]
+    for line, card_num in samples:
+        dets = main.detect_all_pii(line)
+        card_dets = [d for d in dets if d["type"] == "credit_debit_card"]
+        assert any(line[d["start"]:d["end"]] == card_num for d in card_dets), (line, dets)
+        assert not any(d["type"] in {"county", "date"} for d in dets), (line, dets)
+
+    # Without a standalone WARN brand name, card line redacts cleanly via /api/capture
+    clean_card_resp = client.post(
+        "/api/capture",
+        json={"content": "Mastercard 5555 5555 5555 4444\nJCB 3566 0020 2036 0505"},
+    )
+    assert clean_card_resp.status_code == 200
+    sanitized = clean_card_resp.json()["sanitized_content"]
+    assert "[REDACTED:credit_debit_card]" in sanitized
+    assert "5555 5555 5555 4444" not in sanitized
+    assert "3566 0020 2036 0505" not in sanitized
+
+
+def test_stripe_api_terms_urls_age_and_iso_codes_filtered_while_real_warn_blocks(monkeypatch):
+    api_doc = (
+        "Card numbers\nPaymentMethods\nTokens\n"
+        "Use a PaymentMethod such as pm_card_visa.\n"
+        "curl https://api.stripe.com/v1/payment_intents -u sk_test_123:\n"
+        "invalid_cvc : Use a two-digit number, such as 99 .\n"
+        "Handle processing in your return URL UI and show a pending state.\n"
+        "3DS Frictionless flow OK\n"
+        "Argentina (AR)\nCanada (CA)\nPanama (PA)\n"
+        "000444444440 pm_usBankAccount_invalidCurrency"
+    )
+    dets = main.detect_all_pii(api_doc)
+    warn_items = [(d["type"], api_doc[d["start"]:d["end"]]) for d in dets if main.get_pii_action(d["type"]) == main.WARN]
+    for fp_val in ("PaymentMethods", "PaymentMethod", "99", "UI", "OK", "AR", "CA", "PA", "https://api.stripe.com/v1/payment_intents", "000444444440"):
+        assert all(span != fp_val for _, span in warn_items), (fp_val, warn_items)
+
+    # Genuine sensitive URLs, genuine ages, genuine states, and genuine test dates stay WARN-classified and get masked before reaching LLM
+    sent_payloads = []
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: sent_payloads.append(kw) or "Sanitized answer")
+    for sensitive_text, expected_warn, raw_secret in (
+        ("https://checkout.example.com/payment", "url", "https://checkout.example.com/payment"),
+        ("Age: 99", "age", "99"),
+        ("Shipping State: CA", "state", "CA"),
+        ("Use a valid future date, such as 12/34 .", "date", "12/34"),
+    ):
+        resp = client.post("/api/capture", json={"content": sensitive_text})
+        assert resp.status_code == 200, (sensitive_text, resp.text)
+        body = resp.json()
+        assert body["verified"] is True
+        assert f"[REDACTED:{expected_warn}]" in body["sanitized_content"]
+        assert raw_secret not in body["sanitized_content"]
+
+        ask_resp = client.post("/api/ask", json={"content": sensitive_text, "question": "Summarize."})
+        assert ask_resp.status_code == 200
+        assert raw_secret not in sent_payloads[-1]["sanitized_page_content"]
+        assert f"[REDACTED:{expected_warn}]" in sent_payloads[-1]["sanitized_page_content"]
+
+
+def test_extension_extracts_table_cells_as_separate_lines():
+    script = r"""
+const { extractSafePageContent } = require('./extension/popup.js');
+global.NodeFilter = { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 };
+global.window = {
+  location: { origin: 'https://docs.stripe.com' },
+  getComputedStyle: (el) => ({
+    display: el.tagName === 'TD' ? 'table-cell' : (el.tagName === 'TR' ? 'table-row' : 'block'),
+    visibility: 'visible',
+    opacity: '1',
+    overflow: 'visible',
+  }),
+};
+const body = { tagName: 'BODY', hasAttribute: () => false, getAttribute: () => null };
+const tr = { tagName: 'TR', parentElement: body, hasAttribute: () => false, getAttribute: () => null };
+const tdBrand = { tagName: 'TD', parentElement: tr, hasAttribute: () => false, getAttribute: () => null };
+const tdCard = { tagName: 'TD', parentElement: tr, hasAttribute: () => false, getAttribute: () => null };
+const nodes = [
+  { nodeValue: 'Mastercard', parentElement: tdBrand },
+  { nodeValue: '5555 5555 5555 4444', parentElement: tdCard },
+];
+const doc = {
+  body,
+  createTreeWalker(_root, _what, filter) {
+    let idx = 0;
+    return {
+      nextNode() {
+        while (idx < nodes.length) {
+          const n = nodes[idx++];
+          if (filter.acceptNode(n) === 1) return n;
+        }
+        return null;
+      },
+    };
+  },
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  getElementById: () => null,
+};
+console.log(JSON.stringify(extractSafePageContent(doc)));
+"""
+    res = run_node(script)
+    assert res["pageText"] == "Mastercard\n5555 5555 5555 4444"

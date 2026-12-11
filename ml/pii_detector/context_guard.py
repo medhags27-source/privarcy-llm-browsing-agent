@@ -69,6 +69,13 @@ _COMPANY_KEEP_SUFFIXES = re.compile(
     re.IGNORECASE,
 )
 
+_TRAILING_CORP_SUFFIX_EXTENSION = re.compile(
+    r"^(?:[ \t]+(?:pvt\.?\s*ltd\.?|pvt\.?\s*limited|private\s+limited|"
+    r"co\.?\s*,?\s*ltd\.?|inc\.?|ltd\.?|limited|llc|llp|corp\.?|corporation|"
+    r"gmbh|plc))+",
+    re.IGNORECASE,
+)
+
 _COMPANY_FIELD_CUES = re.compile(
     r"\b(?:company|employer|organization|organisation|vendor|seller|sold\s+by|"
     r"manufacturer|work(?:s|ing)?\s+at|employed\s+by|client|merchant|business)\b",
@@ -170,6 +177,40 @@ _SENSITIVE_URL_PATHS = (
     "/dashboard", "/user/",
 )
 
+_SENSITIVE_URL_PATH_SEGMENT = re.compile(
+    r"/(?:login|signin|auth|oauth|callback|reset|verify|account|"
+    r"profile|checkout|payment|admin|dashboard)(?:/|$)|/user/",
+    re.IGNORECASE,
+)
+
+_PASCALCASE_API_COMPANY_CUES = re.compile(
+    r"(?:\b(?:api|sdk|curl|tokens?|card\s+numbers?|webhook|endpoint|status|"
+    r"payment\s+methods?|confirmation)\b"
+    r"|\b(?:pm|sk_test|pk_test|pi)_[a-z0-9_]+\b"
+    r"|[a-z]+_[a-z_]+)",
+    re.IGNORECASE,
+)
+
+_API_NOUN_SUFFIXES = (
+    "Method", "Methods", "Intent", "Intents", "Sheet", "Sheets",
+    "Element", "Elements", "Token", "Tokens", "Client", "Session",
+    "Hook", "Event", "Param", "Params", "Config", "Request",
+    "Response", "Status", "Result", "Schema", "Interface",
+    "Component", "Widget", "Handler",
+)
+
+_COUNTRY_NAMES_BEFORE_ISO = re.compile(
+    r"\b(?:argentina|australia|austria|belgium|brazil|bulgaria|canada|"
+    r"colombia|costa\s+rica|croatia|cyprus|czechia|czech\s+republic|"
+    r"denmark|estonia|finland|france|germany|gibraltar|greece|"
+    r"hong\s+kong|hungary|india|indonesia|ireland|italy|japan|latvia|"
+    r"lithuania|luxembourg|malaysia|malta|mexico|netherlands|"
+    r"new\s+zealand|norway|panama|poland|portugal|romania|singapore|"
+    r"slovakia|slovenia|spain|sweden|switzerland|thailand|"
+    r"united\s+arab\s+emirates|united\s+kingdom|united\s+states)\s*\(\s*$",
+    re.IGNORECASE,
+)
+
 _LANGUAGE_CUES = re.compile(
     r"\b(?:language|lang|locale|english|french|german|spanish|hindi|"
     r"translate|translation|subtitle|subtitles)\b",
@@ -196,8 +237,14 @@ _IDENTIFIER_NUMBER_CUES = re.compile(
 _STOREFRONT_NUMBER_CUES = re.compile(
     r"(?:\b(?:price|total|subtotal|mrp|amount|cost|rs|inr|usd|eur|gbp|"
     r"qty|quantity|count|items?|stars?|rating|reviews?|off|discount|stock|"
-    r"units?|pages?|step|delay|ms|seconds?|min|max)\b|[$₹€£])",
+    r"gst|cgst|sgst|igst|utgst|vat|cess|fee|charge|charges|shipping|"
+    r"delivery|balance|paid|percent|pct|"
+    r"units?|pages?|step|delay|ms|seconds?|min|max)\b|[$₹€£%])",
     re.IGNORECASE,
+)
+
+_LOCATION_POSTCODE_SUFFIX = re.compile(
+    r"^(?P<loc>[A-Za-z][A-Za-z\s.'-]{1,40}?)(?:[,\s\-\u2013\u2014]+)(?P<pin>\d{5,6})$"
 )
 
 _PRODUCT_CONTEXT_CUES = re.compile(
@@ -215,7 +262,8 @@ _PERSONAL_AGE_CUES = re.compile(
 _NON_PERSONAL_AGE_CUES = re.compile(
     r"\b(?:warranty|guarantee|emi|months?|days?|hours?|hrs|minutes?|mins|"
     r"return|replacement|shipping|delivery|trial|subscription|plan|stars?|"
-    r"ratings?|reviews?|gb|tb|mb|pack|pieces|count|toy|battery|batteries)\b",
+    r"ratings?|reviews?|gb|tb|mb|pack|pieces|count|toy|battery|batteries|"
+    r"cvc|cvv|digits?|two-digit|three-digit|four-digit|numeric)\b",
     re.IGNORECASE,
 )
 
@@ -243,7 +291,29 @@ def _is_non_sensitive_category_company(text: str, start: int, end: int) -> bool:
         if any(w in _UI_AND_CATEGORY_WORDS for w in words):
             return True
 
+    # CamelCase / PascalCase API or UI identifiers (e.g. PaymentMethods, PaymentIntent, PaymentSheet)
+    if re.fullmatch(r"[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+", span_text) and span_text.endswith(_API_NOUN_SUFFIXES):
+        window = text[max(0, start - 120):min(len(text), end + 120)]
+        if _PASCALCASE_API_COMPANY_CUES.search(window):
+            return True
+
     return False
+
+
+_COPYRIGHT_DATE_CUES = re.compile(
+    r"(?:©|\bcopyright\b|\ball\s+rights\s+reserved\b)",
+    re.IGNORECASE,
+)
+
+
+def _is_copyright_year_range(text: str, start: int, end: int) -> bool:
+    span_text = text[start:end].strip()
+    if not re.fullmatch(r"(?:19|20)\d{2}\s*[–—-]\s*(?:19|20)\d{2}", span_text):
+        return False
+    _, _, line_text = _line_bounds(text, start, end)
+    if _PERSONAL_DATE_CUES.search(line_text):
+        return False
+    return bool(_COPYRIGHT_DATE_CUES.search(line_text))
 
 
 def _is_delivery_date_false_positive(text: str, start: int, end: int) -> bool:
@@ -265,8 +335,10 @@ def _is_non_sensitive_url_or_code(text: str, start: int, end: int) -> bool:
     lower_span = span_text.lower()
 
     # Code expressions such as "hiddenText.hidden = !hiddenText.hidden"
-    if not lower_span.startswith(("http://", "https://", "ftp://")):
+    if not lower_span.startswith(("http://", "https://", "ftp://", "mailto:")):
         if any(tok in span_text for tok in ("=", "!", "(", ")", "{", "}", ";", " ")):
+            return True
+        if re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", span_text):
             return True
 
     candidate = span_text if "://" in span_text else f"https://{span_text}"
@@ -297,7 +369,7 @@ def _is_non_sensitive_url_or_code(text: str, start: int, end: int) -> bool:
         return False
 
     path_lower = (parsed.path or "").lower()
-    if any(seg in path_lower for seg in _SENSITIVE_URL_PATHS):
+    if _SENSITIVE_URL_PATH_SEGMENT.search(path_lower):
         return False
 
     # Clean public URL without credentials, query params, or auth/account paths
@@ -309,13 +381,30 @@ def _is_non_state_code(text: str, start: int, end: int) -> bool:
     if len(span_text) != 2 or not span_text.isalpha():
         return False
 
-    _, _, line_text = _line_bounds(text, start, end)
-    if _ADDRESS_OR_STATE_CUES.search(line_text):
+    line_start, _, line_text = _line_bounds(text, start, end)
+    rel_start = start - line_start
+    rel_end = end - line_start
+    local_window = line_text[max(0, rel_start - 35):min(len(line_text), rel_end + 35)]
+    if re.search(r"\b(?:state|address|zip|postal|pincode)\s*:", line_text, re.IGNORECASE):
         return False
 
     upper = span_text.upper()
     if _LANGUAGE_CUES.search(line_text):
         return True
+
+    # ISO country code in parentheses immediately following a country name (e.g. 'Canada (CA)', 'Panama (PA)')
+    prefix = text[max(0, start - 35):start]
+    suffix = text[end:min(len(text), end + 4)]
+    if suffix.startswith(")") and _COUNTRY_NAMES_BEFORE_ISO.search(prefix):
+        return True
+
+    # 'OK' as a standalone status word (e.g. '3DS Frictionless flow OK') without city/address cues
+    if upper == "OK" and not _ADDRESS_OR_STATE_CUES.search(local_window):
+        if not re.search(r",\s*$", prefix):
+            return True
+
+    if _ADDRESS_OR_STATE_CUES.search(local_window):
+        return False
 
     if upper not in _VALID_STATE_CODES:
         if _RATING_OR_UI_CUES.search(line_text):
@@ -346,12 +435,13 @@ def _is_product_name_false_positive(text: str, start: int, end: int) -> bool:
         return False
 
     lower_span = span_text.lower()
+    window = text[max(0, start - 60):min(len(text), end + 60)]
     if lower_span in {"mastercard", "visa", "rupay", "amex", "paypal"} and re.search(
-        r"\b(?:payment|card|pay\s+with|method|checkout)\b", line_text, re.IGNORECASE
+        r"\b(?:payment|card|pay\s+with|method|checkout)\b|\b\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}\b",
+        line_text + "\n" + window,
+        re.IGNORECASE,
     ):
         return True
-
-    window = text[max(0, start - 60):min(len(text), end + 60)]
     if _PRODUCT_CONTEXT_CUES.search(line_text) or _PRODUCT_CONTEXT_CUES.search(window):
         if re.search(r"\d", span_text) or any(
             w in lower_span.split() for w in ("men", "women", "kids", "xl", "xxl", "pack", "gb", "tb")
@@ -359,6 +449,56 @@ def _is_product_name_false_positive(text: str, start: int, end: int) -> bool:
             return True
 
     return False
+
+
+_DOCUMENT_HEADING_NAME_TOKENS = frozenset({
+    "synthetic",
+    "identity",
+    "document",
+    "invoice",
+    "receipt",
+    "slip",
+    "certificate",
+    "summary",
+    "report",
+    "statement",
+    "playground",
+    "template",
+    "confirmation",
+    "placeholder",
+    "placeholders",
+    "sample",
+    "payment",
+    "tax",
+    "card",
+    "ocr",
+    "pii",
+    "redaction",
+})
+
+_DOCUMENT_HEADING_LINE_CUES = re.compile(
+    r"\b(?:document|invoice|receipt|slip|certificate|summary|report|"
+    r"statement|playground|template|confirmation|placeholder|placeholders|"
+    r"sample|identity\s+card|tax\s+invoice|payment\s+slip)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_structural_heading_name_false_positive(text: str, start: int, end: int) -> bool:
+    """Filter spaCy person-name false positives on structural document title tokens."""
+    span_text = text[start:end].strip()
+    if not span_text:
+        return False
+
+    _, _, line_text = _line_bounds(text, start, end)
+    if _PERSON_FIELD_CUES.search(line_text) or re.search(r"\bname\s*[:#=-]", line_text, re.IGNORECASE):
+        return False
+
+    tokens = re.findall(r"[A-Za-z]+", span_text.lower())
+    if not tokens or not all(tok in _DOCUMENT_HEADING_NAME_TOKENS for tok in tokens):
+        return False
+
+    return bool(_DOCUMENT_HEADING_LINE_CUES.search(line_text))
 
 
 def _should_escalate_to_city(text: str, start: int, end: int) -> bool:
@@ -540,6 +680,25 @@ def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
                 continue
             if _is_product_name_false_positive(text, start, end):
                 continue
+            if _is_structural_heading_name_false_positive(text, start, end):
+                continue
+            if label == "last_name":
+                line_start, _, _ = _line_bounds(text, start, end)
+                prefix = text[line_start:start]
+                m_fn = re.search(r"([A-Z][a-z]{1,24})\s+$", prefix)
+                if m_fn and _EXPLICIT_PERSON_PREFIX.search(prefix[:m_fn.start(1)]):
+                    f_start = line_start + m_fn.start(1)
+                    f_end = line_start + m_fn.end(1)
+                    if not _COMPANY_KEEP_SUFFIXES.search(text[f_start:end]) and not any(
+                        f_start < d["end"] and f_end > d["start"]
+                        for d in (refined + detections)
+                    ):
+                        refined.append({
+                            "type": "first_name",
+                            "start": f_start,
+                            "end": f_end,
+                            "source": "spacy",
+                        })
 
         elif label == "company_name":
             if _is_non_sensitive_category_company(text, start, end):
@@ -549,8 +708,20 @@ def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
                 updated["type"] = "full_name"
                 refined.append(updated)
                 continue
+            _, line_end, _ = _line_bounds(text, start, end)
+            trailing = text[end:line_end]
+            m_corp = _TRAILING_CORP_SUFFIX_EXTENSION.match(trailing)
+            if m_corp:
+                updated = dict(item)
+                updated["end"] = end + m_corp.end()
+                refined.append(updated)
+                continue
 
         elif label == "date":
+            if re.fullmatch(r"\d{9,}", text[start:end].strip()):
+                continue
+            if _is_copyright_year_range(text, start, end):
+                continue
             if _is_delivery_date_false_positive(text, start, end):
                 continue
             if _should_refine_invoice_date_to_unique_id(text, start, end):
@@ -563,8 +734,30 @@ def apply_context_guard(text: str, detections: list[dict]) -> list[dict]:
             if _is_non_sensitive_url_or_code(text, start, end):
                 continue
 
-        elif label == "state":
-            if _is_non_state_code(text, start, end):
+        elif label in {"county", "city", "state"}:
+            if label == "state" and _is_non_state_code(text, start, end):
+                continue
+            raw_span = text[start:end]
+            m = _LOCATION_POSTCODE_SUFFIX.match(raw_span.strip())
+            if m:
+                leading_ws = len(raw_span) - len(raw_span.lstrip())
+                loc_text = m.group("loc").strip()
+                loc_start = start + leading_ws + m.start("loc")
+                loc_end = start + leading_ws + m.end("loc")
+                pin_start = start + leading_ws + m.start("pin")
+                pin_end = start + leading_ws + m.end("pin")
+                loc_label = "city" if loc_text.lower() in _MAJOR_CITIES else label
+                loc_item = dict(item)
+                loc_item["type"] = loc_label
+                loc_item["start"] = loc_start
+                loc_item["end"] = loc_end
+                refined.append(loc_item)
+                refined.append({
+                    "type": "postcode",
+                    "start": pin_start,
+                    "end": pin_end,
+                    "source": item.get("source", "spacy"),
+                })
                 continue
 
         elif label == "age":

@@ -25,7 +25,7 @@ PII_PATTERNS = {
     "EMAIL": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
 
     # Indian mobile numbers
-    "PHONE": r"(?<!\d)(?:\+91[-\s]?)?[6-9]\d{9}(?!\d)",
+    "PHONE": r"(?<!\d)(?:\+91[-\s]?)?[6-9](?:\d{9}|\d{4}[-\s]\d{5}|\d{2}[-\s]\d{3}[-\s]\d{4})(?!\d)",
 
     # International numbers with an explicit + country code
     "INTERNATIONAL_PHONE": (
@@ -34,7 +34,7 @@ PII_PATTERNS = {
         r"\d{3,4}(?!\d)"
     ),
 
-    "CREDIT_CARD": r"\b(?:\d{4}[-\s]?){3}\d{4}\b",
+    "CREDIT_CARD": r"\b(?:\d{4}[-\s]?){3}\d{4}\b|\b3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}\b",
 
     "AADHAAR_CONTEXT": (
         r"\b(?:aadhaar|aadhar)\b"

@@ -25,6 +25,22 @@
       <p id="status">Ready to scan</p>
     </section>
 
+    <section class="ocr-section">
+      <h2>Upload Image / Scan Screenshot (OCR)</h2>
+      <p>Run local backend OCR, black visual masking, and second-pass PII verification before enabling the LLM.</p>
+      <input
+        type="file"
+        id="ocrFileInput"
+        accept=".png,.jpg,.jpeg,.bmp,.webp,.tiff,image/png,image/jpeg,image/webp,image/bmp,image/tiff"
+      />
+      <button id="ocrUploadButton" type="button">Redact &amp; Verify Image</button>
+      <button id="ocrScreenshotButton" type="button">Scan Visible Tab Screenshot</button>
+      <p id="ocrStatus">Select an image or scan the visible tab.</p>
+      <div id="ocrPreviewContainer" class="ocr-preview-container" hidden>
+        <img id="ocrRedactedPreview" alt="Redacted image preview" />
+      </div>
+    </section>
+
     <section class="results-section">
       <h2>Scan Results</h2>
 

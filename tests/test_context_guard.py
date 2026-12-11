@@ -67,9 +67,12 @@ def test_delivery_estimates_pass_while_personal_dates_block():
     assert resp_ok.json()["verified"] is True
 
     personal_text = "Date of Birth: Thu, 10 Dec 1998"
+    dets_personal = main.detect_all_pii(personal_text)
+    assert any(d["type"] == "date" for d in dets_personal)
     resp_block = client.post("/api/capture", json={"content": personal_text})
-    assert resp_block.status_code == 422
-    assert "date" in resp_block.json()["detail"]["warning_categories"]
+    assert resp_block.status_code == 200
+    assert "[REDACTED:date]" in resp_block.json()["sanitized_content"]
+    assert "1998" not in resp_block.json()["sanitized_content"]
 
 
 def test_code_expressions_and_public_urls_pass_while_auth_urls_block():
@@ -84,9 +87,12 @@ def test_code_expressions_and_public_urls_pass_while_auth_urls_block():
     assert resp_ok.json()["verified"] is True
 
     auth_url = "Callback: https://auth.example.com/callback?token=secret123&code=abc"
+    dets_url = main.detect_all_pii(auth_url)
+    assert any(d["type"] == "url" for d in dets_url)
     resp_block = client.post("/api/capture", json={"content": auth_url})
-    assert resp_block.status_code == 422
-    assert "url" in resp_block.json()["detail"]["warning_categories"]
+    assert resp_block.status_code == 200
+    assert "[REDACTED:url]" in resp_block.json()["sanitized_content"]
+    assert "secret123" not in resp_block.json()["sanitized_content"]
 
 
 def test_generic_storefront_numbers_and_rating_codes_pass_while_real_ids_protect():
@@ -160,7 +166,7 @@ console.log(JSON.stringify({ expiryReads, capture }));
 
 def test_bengaluru_shipping_question_blocks_ask_endpoint_with_422(monkeypatch):
     llm_calls = []
-    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw) or "Sanitized reply")
 
     resp = client.post(
         "/api/ask",
@@ -169,10 +175,10 @@ def test_bengaluru_shipping_question_blocks_ask_endpoint_with_422(monkeypatch):
             "question": "Should this ship to Bengaluru?",
         },
     )
-    assert resp.status_code == 422
-    detail = resp.json()["detail"]
-    assert "city" in detail["warning_categories"]
-    assert llm_calls == []
+    assert resp.status_code == 200
+    assert len(llm_calls) == 1
+    assert "Bengaluru" not in llm_calls[0]["question"]
+    assert "[REDACTED:city]" in llm_calls[0]["question"]
 
 
 def test_person_name_labelled_refined_to_full_name_while_ambiguous_or_company_warns(monkeypatch):
@@ -193,9 +199,9 @@ def test_person_name_labelled_refined_to_full_name_while_ambiguous_or_company_wa
         assert "[REDACTED:full_name]" in resp.json()["sanitized_content"]
         assert "Aarav Sharma" not in resp.json()["sanitized_content"]
 
-    # 2. Ambiguous unlabelled name & genuine company remain WARN -> 422 and zero LLM call
+    # 2. Ambiguous unlabelled name & genuine company retain WARN classification and get masked before LLM
     llm_calls = []
-    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw) or "Sanitized")
     for warn_content in (
         "Aarav Sharma signed the document.",
         "Prepared by Aarav Sharma",
@@ -206,16 +212,18 @@ def test_person_name_labelled_refined_to_full_name_while_ambiguous_or_company_wa
         "Vendor: Northstar Technologies",
         "Name: Apex Holding & Co",
     ):
+        dets_w = main.detect_all_pii(warn_content)
+        assert any(d["type"] == "company_name" for d in dets_w)
         resp_cap = client.post("/api/capture", json={"content": warn_content})
-        assert resp_cap.status_code == 422
-        assert "company_name" in resp_cap.json()["detail"]["warning_categories"]
+        assert resp_cap.status_code == 200
+        assert "[REDACTED:company_name]" in resp_cap.json()["sanitized_content"]
 
         resp_ask = client.post(
             "/api/ask",
             json={"content": warn_content, "question": "Summarize this page."},
         )
-        assert resp_ask.status_code == 422
-        assert llm_calls == []
+        assert resp_ask.status_code == 200
+        assert "[REDACTED:company_name]" in llm_calls[-1]["sanitized_page_content"]
 
 
 def test_labelled_invoice_number_refined_to_unique_id_while_genuine_date_warns(monkeypatch):
@@ -241,9 +249,9 @@ def test_labelled_invoice_number_refined_to_unique_id_while_genuine_date_warns(m
         assert "[REDACTED:unique_id]" in resp.json()["sanitized_content"]
         assert expected_val not in resp.json()["sanitized_content"]
 
-    # 4 & 5. Genuine dates, trailing date cues, and ambiguous/unrelated invoice-like tokens remain WARN (date)
+    # 4 & 5. Genuine dates, trailing date cues, and ambiguous/unrelated invoice-like tokens remain WARN (date) and get masked
     llm_calls = []
-    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw) or "Sanitized")
     for date_content in (
         "Invoice Date: 15/08/2025",
         "Billing Date: 2024-08-19",
@@ -256,18 +264,20 @@ def test_labelled_invoice_number_refined_to_unique_id_while_genuine_date_warns(m
         "Event Code: 2024-08-19",
         "2024-08-19",
     ):
+        dets_d = main.detect_all_pii(date_content)
+        assert any(d["type"] == "date" for d in dets_d)
         resp_cap = client.post("/api/capture", json={"content": date_content})
-        assert resp_cap.status_code == 422
-        assert "date" in resp_cap.json()["detail"]["warning_categories"]
+        assert resp_cap.status_code == 200
+        assert "[REDACTED:date]" in resp_cap.json()["sanitized_content"]
 
         resp_ask = client.post(
             "/api/ask",
             json={"content": date_content, "question": "What date is shown?"},
         )
-        assert resp_ask.status_code == 422
-        assert llm_calls == []
+        assert resp_ask.status_code == 200
+        assert "[REDACTED:date]" in llm_calls[-1]["sanitized_page_content"]
 
-    # Same-line multi-column / comma-separated rows: invoice ID redacted as unique_id, adjacent date still blocks
+    # Same-line multi-column / comma-separated rows: invoice ID redacted as unique_id, adjacent date masked as date
     for mixed_row in (
         "Invoice No: INV-2025-12-04 | Invoice Date: 15/08/2025",
         "Invoice No: INV-2025-12-04, Invoice Date: 15/08/2025",
@@ -276,9 +286,12 @@ def test_labelled_invoice_number_refined_to_unique_id_while_genuine_date_warns(m
         assert mixed_dets.get("unique_id") == "INV-2025-12-04"
         assert mixed_dets.get("date") == "15/08/2025"
         mixed_resp = client.post("/api/capture", json={"content": mixed_row})
-        assert mixed_resp.status_code == 422
-        assert "date" in mixed_resp.json()["detail"]["warning_categories"]
-        assert "unique_id" in mixed_resp.json()["detail"]["redacted_categories"]
+        assert mixed_resp.status_code == 200
+        san_mixed = mixed_resp.json()["sanitized_content"]
+        assert "[REDACTED:unique_id]" in san_mixed
+        assert "[REDACTED:date]" in san_mixed
+        assert "15/08/2025" not in san_mixed
+        assert "INV-2025-12-04" not in san_mixed
 
 
 def test_brightpath_solutions_spacy_detection_not_refined_to_full_name():
@@ -381,9 +394,9 @@ def test_colonless_compound_person_labels_refine_while_generic_name_and_companie
     generic_dets = main.detect_all_pii(generic_no_sep)
     assert any(d["type"] == "company_name" for d in generic_dets), generic_dets
 
-    # Negative: non-person/company contexts stay WARN and never trigger LLM
+    # Negative: non-person/company contexts stay classified as company_name (WARN) and get masked cleanly
     llm_calls = []
-    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw) or "Sanitized")
     for warn_content in (
         "From: Acme Retail",
         "Name: BrightPath Solutions",
@@ -394,12 +407,12 @@ def test_colonless_compound_person_labels_refine_while_generic_name_and_companie
         assert not any(d["type"] == "full_name" for d in dets), (warn_content, dets)
 
         resp_cap = client.post("/api/capture", json={"content": warn_content})
-        assert resp_cap.status_code == 422
-        assert "company_name" in resp_cap.json()["detail"]["warning_categories"]
+        assert resp_cap.status_code == 200
+        assert "[REDACTED:company_name]" in resp_cap.json()["sanitized_content"]
 
         resp_ask = client.post("/api/ask", json={"content": warn_content, "question": "Who is this?"})
-        assert resp_ask.status_code == 422
-        assert llm_calls == []
+        assert resp_ask.status_code == 200
+        assert "[REDACTED:company_name]" in llm_calls[-1]["sanitized_page_content"]
 
 
 def test_bare_five_plus_digit_reference_ids_and_date_guardrails(monkeypatch):
@@ -418,9 +431,9 @@ def test_bare_five_plus_digit_reference_ids_and_date_guardrails(monkeypatch):
         assert "[REDACTED:unique_id]" in resp.json()["sanitized_content"]
         assert raw_id not in resp.json()["sanitized_content"]
 
-    # Negative: 4-digit year and genuine date-qualified inputs remain WARN (never unique_id)
+    # Negative: 4-digit year and genuine date-qualified inputs remain WARN date (never unique_id) and get masked as date
     llm_calls = []
-    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw))
+    monkeypatch.setattr(main, "ask_ollama", lambda **kw: llm_calls.append(kw) or "Sanitized")
     for date_content in (
         "Order 2024",
         "Order Date: 2025-12-30",
@@ -433,12 +446,12 @@ def test_bare_five_plus_digit_reference_ids_and_date_guardrails(monkeypatch):
         assert any(d["type"] == "date" for d in dets), (date_content, dets)
 
         resp_cap = client.post("/api/capture", json={"content": date_content})
-        assert resp_cap.status_code == 422
-        assert "date" in resp_cap.json()["detail"]["warning_categories"]
+        assert resp_cap.status_code == 200
+        assert "[REDACTED:date]" in resp_cap.json()["sanitized_content"]
 
         resp_ask = client.post("/api/ask", json={"content": date_content, "question": "Summarize."})
-        assert resp_ask.status_code == 422
-        assert llm_calls == []
+        assert resp_ask.status_code == 200
+        assert "[REDACTED:date]" in llm_calls[-1]["sanitized_page_content"]
 
     # Preceding date labels on INV-* codes remain rejected as unique_id
     for inv_date in ("Due Date: INV-2024-001", "Expiry Date: INV-2024-001"):

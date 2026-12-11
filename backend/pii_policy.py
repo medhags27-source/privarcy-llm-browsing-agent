@@ -104,3 +104,8 @@ def is_redaction_required(label: str) -> bool:
 def requires_review(label: str) -> bool:
     """Return True when contextual review is required."""
     return get_pii_action(label) == WARN
+
+
+def requires_masking(label: str) -> bool:
+    """Return True when a detected value must be masked by default (REDACT or WARN)."""
+    return get_pii_action(label) in {REDACT, WARN}

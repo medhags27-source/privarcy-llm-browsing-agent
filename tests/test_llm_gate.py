@@ -38,36 +38,36 @@ def test_warn_page_content_prevents_llm_call(monkeypatch):
 
 
 def test_warn_question_prevents_llm_call(monkeypatch):
+    # Masked WARN values in the user's question are replaced with [REDACTED:...]
+    # before reaching Ollama; residual unmasked WARN still blocks with HTTP 422.
     llm_calls = []
 
-    def fake_detector(text):
+    def maskable_detector(text):
         if text == "I live in Bengaluru":
-            return [
-                {
-                    "type": "city",
-                    "start": 10,
-                    "end": 19,
-                    "source": "spacy",
-                }
-            ]
-
+            return [{"type": "city", "start": 10, "end": 19, "source": "spacy"}]
         return []
 
-    monkeypatch.setattr(main, "detect_all_pii", fake_detector)
-    monkeypatch.setattr(
-        main,
-        "ask_ollama",
-        lambda **kwargs: llm_calls.append(kwargs)
-    )
+    monkeypatch.setattr(main, "detect_all_pii", maskable_detector)
+    monkeypatch.setattr(main, "ask_ollama", lambda **kwargs: llm_calls.append(kwargs) or "Masked OK")
 
     request = main.AskRequest(
         content="This page contains general information.",
-        question="I live in Bengaluru"
+        question="I live in Bengaluru",
     )
+    ok_res = main.ask_page(request)
+    assert ok_res["verified"] is True
+    assert "Bengaluru" not in llm_calls[0]["question"]
+    assert "[REDACTED:city]" in llm_calls[0]["question"]
 
+    # If a WARN entity remains detectable on verification, block fail-closed and never call LLM.
+    llm_calls.clear()
+    monkeypatch.setattr(
+        main,
+        "detect_all_pii",
+        lambda text: [{"type": "city", "start": 10, "end": 19, "source": "spacy"}],
+    )
     with pytest.raises(HTTPException) as exc:
         main.ask_page(request)
-
     assert exc.value.status_code == 422
     assert llm_calls == []
 
