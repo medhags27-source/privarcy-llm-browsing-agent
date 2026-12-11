@@ -27,3 +27,17 @@ models/
 .vscode/
 .DS_Store
 Thumbs.db
+# OCR generated outputs
+ml/pii_detector/ocr/browser_test*.png
+ml/pii_detector/ocr/test.png
+ml/pii_detector/ocr/ocr_results*.json
+
+# OCR evaluation artifacts
+ml/pii_detector/ocr/evaluation/results/ocr_cache/
+ml/pii_detector/ocr/evaluation/results/redacted/
+ml/pii_detector/ocr/evaluation/results/selftest_regex_all.json
+ml/pii_detector/ocr/evaluation/results/selftest_regex_all.md
+
+# Local review files
+medha_proposal/
+/results/

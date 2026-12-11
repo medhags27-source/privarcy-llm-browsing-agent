@@ -1,0 +1,636 @@
+{
+  "seed": 42,
+  "screenshots": [
+    {
+      "file": "shot_01_checkout_normal.png",
+      "split": "dev",
+      "condition": "normal",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Meera Sharma",
+          "bbox": [
+            231,
+            88,
+            119,
+            20
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "meera.sharma95@mailtest.org",
+          "bbox": [
+            231,
+            137,
+            247,
+            20
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "+91-7193349856",
+          "bbox": [
+            231,
+            186,
+            137,
+            20
+          ]
+        },
+        {
+          "id": "c1",
+          "type": "CARD",
+          "text": "3782 822463 10005",
+          "bbox": [
+            231,
+            235,
+            160,
+            20
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "12 MG Road, Bengaluru 560001",
+          "bbox": [
+            231,
+            284,
+            259,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_02_profile_dark.png",
+      "split": "dev",
+      "condition": "dark",
+      "pii": [
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "meera.kapoor30@demo-mail.net",
+          "bbox": [
+            136,
+            81,
+            263,
+            20
+          ]
+        },
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Meera Kapoor",
+          "bbox": [
+            219,
+            164,
+            101,
+            17
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "8853041955",
+          "bbox": [
+            219,
+            199,
+            89,
+            17
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "203 Park Street, Hyderabad 500001",
+          "bbox": [
+            219,
+            234,
+            256,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_03_inbox_zoomout.png",
+      "split": "dev",
+      "condition": "zoomout",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Rohan Nair",
+          "bbox": [
+            22,
+            64,
+            67,
+            14
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "rohan.nair61@demo-mail.net",
+          "bbox": [
+            100,
+            64,
+            163,
+            14
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "+91-7234312940",
+          "bbox": [
+            230,
+            78,
+            96,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_04_invoice_small.png",
+      "split": "dev",
+      "condition": "small",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Ananya Nair",
+          "bbox": [
+            81,
+            69,
+            66,
+            14
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "91 Temple Avenue, Mysuru 570001",
+          "bbox": [
+            32,
+            83,
+            188,
+            14
+          ]
+        },
+        {
+          "id": "c1",
+          "type": "CARD",
+          "text": "4242424242424242",
+          "bbox": [
+            111,
+            109,
+            107,
+            14
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "ananya.nair78@mailtest.org",
+          "bbox": [
+            140,
+            253,
+            150,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_05_article_lowcontrast.png",
+      "split": "dev",
+      "condition": "lowcontrast",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Meera Sharma",
+          "bbox": [
+            147,
+            128,
+            106,
+            17
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "meera.sharma85@example.com",
+          "bbox": [
+            32,
+            146,
+            232,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_06_clean_normal.png",
+      "split": "dev",
+      "condition": "normal",
+      "pii": []
+    },
+    {
+      "file": "shot_07_checkout_dark.png",
+      "split": "dev",
+      "condition": "dark",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Arjun Kapoor",
+          "bbox": [
+            231,
+            88,
+            105,
+            20
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "arjun.kapoor88@mailtest.org",
+          "bbox": [
+            231,
+            137,
+            231,
+            20
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "9924970419",
+          "bbox": [
+            231,
+            186,
+            100,
+            20
+          ]
+        },
+        {
+          "id": "c1",
+          "type": "CARD",
+          "text": "5555-5555-5555-4444",
+          "bbox": [
+            231,
+            235,
+            178,
+            20
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "91 Temple Avenue, Chennai 600001",
+          "bbox": [
+            231,
+            284,
+            290,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_08_profile_zoomout.png",
+      "split": "dev",
+      "condition": "zoomout",
+      "pii": [
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "isha.patel51@demo-mail.net",
+          "bbox": [
+            95,
+            57,
+            161,
+            14
+          ]
+        },
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Isha Patel",
+          "bbox": [
+            161,
+            115,
+            50,
+            12
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "9827-352-862",
+          "bbox": [
+            161,
+            139,
+            70,
+            12
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "91 Temple Avenue, Pune 411001",
+          "bbox": [
+            161,
+            164,
+            164,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_09_inbox_small.png",
+      "split": "dev",
+      "condition": "small",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Kabir Joshi",
+          "bbox": [
+            32,
+            81,
+            65,
+            14
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "kabir.joshi61@example.com",
+          "bbox": [
+            108,
+            81,
+            150,
+            14
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "9819-853-548",
+          "bbox": [
+            229,
+            95,
+            75,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_10_invoice_lowcontrast.png",
+      "split": "test",
+      "condition": "lowcontrast",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Nisha Patel",
+          "bbox": [
+            98,
+            76,
+            82,
+            17
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "7 Residency Cross, Pune 411001",
+          "bbox": [
+            32,
+            94,
+            237,
+            17
+          ]
+        },
+        {
+          "id": "c1",
+          "type": "CARD",
+          "text": "4111 1111 1111 1111",
+          "bbox": [
+            137,
+            128,
+            143,
+            17
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "nisha.patel68@mailtest.org",
+          "bbox": [
+            177,
+            284,
+            194,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_11_article_normal.png",
+      "split": "test",
+      "condition": "normal",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Rohan Patel",
+          "bbox": [
+            161,
+            141,
+            99,
+            20
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "rohan.patel1@demo-mail.net",
+          "bbox": [
+            32,
+            162,
+            232,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_12_clean_dark.png",
+      "split": "test",
+      "condition": "dark",
+      "pii": []
+    },
+    {
+      "file": "shot_13_checkout_zoomout.png",
+      "split": "test",
+      "condition": "zoomout",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Nisha Iyer",
+          "bbox": [
+            162,
+            62,
+            57,
+            14
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "nisha.iyer11@demo-mail.net",
+          "bbox": [
+            162,
+            96,
+            160,
+            14
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "+91 92133 79822",
+          "bbox": [
+            162,
+            130,
+            98,
+            14
+          ]
+        },
+        {
+          "id": "c1",
+          "type": "CARD",
+          "text": "4242424242424242",
+          "bbox": [
+            162,
+            164,
+            112,
+            14
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "91 Temple Avenue, Hyderabad 500001",
+          "bbox": [
+            162,
+            199,
+            217,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_14_profile_small.png",
+      "split": "test",
+      "condition": "small",
+      "pii": [
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "vikram.kapoor70@demo-mail.net",
+          "bbox": [
+            101,
+            69,
+            177,
+            14
+          ]
+        },
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Vikram Kapoor",
+          "bbox": [
+            244,
+            139,
+            106,
+            17
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "+91-7570406376",
+          "bbox": [
+            244,
+            174,
+            121,
+            17
+          ]
+        },
+        {
+          "id": "a1",
+          "type": "ADDRESS",
+          "text": "12 MG Road, Mysuru 570001",
+          "bbox": [
+            244,
+            209,
+            210,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "file": "shot_15_inbox_lowcontrast.png",
+      "split": "test",
+      "condition": "lowcontrast",
+      "pii": [
+        {
+          "id": "n1",
+          "type": "NAME",
+          "text": "Meera Kapoor",
+          "bbox": [
+            32,
+            88,
+            107,
+            17
+          ]
+        },
+        {
+          "id": "e1",
+          "type": "EMAIL",
+          "text": "meera.kapoor36@mailtest.org",
+          "bbox": [
+            152,
+            88,
+            215,
+            17
+          ]
+        },
+        {
+          "id": "p1",
+          "type": "PHONE",
+          "text": "+91-7213448120",
+          "bbox": [
+            295,
+            106,
+            121,
+            17
+          ]
+        }
+      ]
+    }
+  ]
+}
